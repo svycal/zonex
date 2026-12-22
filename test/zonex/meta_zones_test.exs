@@ -31,6 +31,12 @@ defmodule Zonex.MetaZonesTest do
            ]
   end
 
+  test "resolves the Monrovia boundary to the second" do
+    rules = MetaZones.rules_for_zone("Africa/Monrovia")
+    assert MetaZones.resolve(rules, ~U[1972-01-07 00:44:29Z]) == {:error, :meta_zone_not_found}
+    assert MetaZones.resolve(rules, ~U[1972-01-07 00:44:30Z]) == {:ok, "GMT"}
+  end
+
   test "fetches the right meta zone based on range" do
     rules = MetaZones.rules_for_zone("Europe/Vilnius")
     assert MetaZones.resolve(rules, ~U[1989-03-26 23:00:00Z]) == {:ok, "Europe_Eastern"}

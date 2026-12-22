@@ -128,6 +128,28 @@ defmodule ZonexTest do
     assert zone.long_name == "Coordinated Universal Time"
   end
 
+  test "resolves current and historical names across Mexico's 2022 changes" do
+    assert Zonex.get_canonical!("America/Ojinaga", now()).generic_long_name == "Mountain Time"
+
+    assert Zonex.get_canonical!("America/Chihuahua", now()).generic_long_name ==
+             "Mexican Pacific Time"
+
+    summer = ~U[2027-07-01 00:00:00Z]
+    assert Zonex.get_canonical!("America/Ojinaga", summer).long_name == "Central Daylight Time"
+    assert Zonex.get_canonical!("America/Chihuahua", summer).long_name == "Central Standard Time"
+
+    assert Zonex.get_canonical!("America/Ciudad_Juarez", summer).long_name ==
+             "Mountain Daylight Time"
+  end
+
+  test "preserves localized names for the British and Irish metazones" do
+    assert Zonex.get_canonical!("Europe/London", now()).generic_long_name == "British Time"
+    assert Zonex.get_canonical!("Europe/Dublin", now()).generic_long_name == "Irish Time"
+
+    assert Zonex.get_canonical!("Europe/Dublin", now(), locale: :fr).long_name ==
+             "heure d’été irlandaise"
+  end
+
   test "Canadian display names change at each skipped fallback in lookups and lists" do
     for {id, from, old, summer, short, label, abbr} <- [
           {"America/Winnipeg", ~U[2026-11-01 07:00:00Z], "Central Time", "Central Daylight Time",

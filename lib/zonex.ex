@@ -233,6 +233,13 @@ defmodule Zonex do
   defp exemplar_city(%{exemplar_city: city}), do: city
   defp exemplar_city(_), do: nil
 
+  # CLDR omits city names that can be derived from the last part of the ID.
+  defp default_city("Etc/" <> _), do: nil
+
+  defp default_city(name) do
+    if not legacy?(name), do: name |> Path.basename() |> String.replace("_", " ")
+  end
+
   defp dst?(zone_name, datetime) do
     time_point = elem(DateTime.to_gregorian_seconds(datetime), 0)
 
@@ -296,7 +303,7 @@ defmodule Zonex do
         territories: MetaZones.territories(zone_name, mzone),
         long: build_name_variants(info.long, dst),
         short: build_name_variants(info.short, dst),
-        exemplar_city: info.exemplar_city
+        exemplar_city: info.exemplar_city || default_city(zone_name)
       }
     else
       _ -> nil
@@ -315,7 +322,19 @@ defmodule Zonex do
   defp build_name_variants(_, _), do: nil
 
   defp name_info(zone_name, mzone, opts) do
-    tz_name_backend().resolve(zone_name, String.downcase(mzone), opts)
+    case tz_name_backend().resolve(zone_name, String.downcase(mzone), opts) do
+      # Before CLDR 49 these used GMT with zone-specific summer names.
+      {:error, _} when mzone in ["British", "Irish"] ->
+        fallback = tz_name_backend().resolve(zone_name, "gmt", opts)
+
+        case {fallback, opts[:locale]} do
+          {{:ok, info}, %{language: "en"}} -> {:ok, put_in(info.long.generic, "#{mzone} Time")}
+          _ -> fallback
+        end
+
+      result ->
+        result
+    end
   end
 
   defp current_name(%{daylight: daylight}, true) when is_binary(daylight), do: daylight

@@ -129,12 +129,11 @@ defmodule Zonex.MetaZones do
   end
 
   defp parse_date(""), do: nil
+  defp parse_date(<<minute::binary-size(16)>>), do: parse_date(minute <> ":00")
 
   defp parse_date(value) when is_binary(value) do
-    case DateTime.from_iso8601("#{value}:00Z") do
-      {:ok, datetime, _} -> datetime
-      err -> err
-    end
+    {:ok, datetime, 0} = DateTime.from_iso8601(value <> "Z")
+    datetime
   end
 
   defp parse_date(_), do: nil

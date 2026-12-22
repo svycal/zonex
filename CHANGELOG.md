@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Update metazone and Windows mappings to Unicode CLDR 49. This corrects
+  names in Mexico, Jordan, Syria and Kazakhstan. Update your `ex_cldr`
+  dependency for newer translations, including Kazakhstan and Greenland.
 - Distinguish Vancouver, Edmonton, Inuvik and Winnipeg in English from
   their first skipped clock change on November 1, 2026. Los Angeles uses
   “Pacific Time (US)” as its generic name and keeps seasonal PST/PDT.
