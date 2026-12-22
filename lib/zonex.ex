@@ -183,9 +183,14 @@ defmodule Zonex do
     |> apply_display_names(datetime, opts[:locale])
   end
 
-  # The first skipped fallback was at 02:00 local time in each region.
-  # CLDR still groups these zones with their seasonal US counterparts.
+  # CLDR groups fixed-offset regions with zones that still change clocks.
+  # Use the start of the permanent period in each region, in UTC.
   @display_names %{
+    "America/Punta_Arenas" => {~U[2016-12-04 03:00:00Z], "Magallanes Time", "UTC−3"},
+    "America/Santiago" => {~U[2016-12-04 03:00:00Z], "Chile Time", {"CLT", "CLST"}},
+    "America/Coyhaique" => {~U[2025-03-20 03:00:00Z], "Aysén Time", "UTC−3"},
+    "Africa/Casablanca" => {~U[2026-09-20 01:00:00Z], "Morocco Time", "GMT"},
+    "Africa/El_Aaiun" => {~U[2026-09-20 01:00:00Z], "Western Sahara Time", "GMT"},
     "America/Vancouver" => {~U[2026-11-01 09:00:00Z], "Pacific Time (British Columbia)", "PCT"},
     "America/Los_Angeles" => {~U[2026-11-01 09:00:00Z], "Pacific Time (US)", nil},
     "America/Edmonton" => {~U[2026-11-01 08:00:00Z], "Alberta Time", "ABT"},
@@ -214,10 +219,12 @@ defmodule Zonex do
   defp apply_display_names(zone, datetime, %{language: "en"}) do
     with {from, name, abbreviation} <- @display_names[zone.name],
          true <- DateTime.compare(datetime, from) != :lt do
-      if abbreviation do
-        %{zone | generic_long_name: name, long_name: name, abbreviation: abbreviation}
-      else
-        %{zone | generic_long_name: name}
+      zone = %{zone | generic_long_name: name}
+
+      case abbreviation do
+        nil -> zone
+        {standard, daylight} -> %{zone | abbreviation: if(zone.dst, do: daylight, else: standard)}
+        fixed -> %{zone | long_name: name, abbreviation: fixed}
       end
     else
       _ -> zone

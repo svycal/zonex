@@ -62,6 +62,23 @@ use CLDR. The nested `meta_zone` and `zone` fields retain the original CLDR
 and Timex data, so their names and abbreviations can differ from the display
 fields. Tzdata still determines UTC offsets and DST.
 
+## Chile, Morocco and Western Sahara
+
+English display names distinguish the following fixed-offset regions from
+Santiago and Lisbon. Earlier instants keep their historical names.
+
+| IANA zone | Display name | Abbreviation | From (UTC) |
+| --- | --- | --- | --- |
+| America/Punta_Arenas | Magallanes Time | UTC−3 | 2016-12-04 03:00 |
+| America/Coyhaique | Aysén Time | UTC−3 | 2025-03-20 03:00 |
+| Africa/Casablanca | Morocco Time | GMT | 2026-09-20 01:00 |
+| Africa/El_Aaiun | Western Sahara Time | GMT | 2026-09-20 01:00 |
+
+Since the Magallanes split, `America/Santiago` displays Chile Standard Time
+(CLT) or Chile Summer Time (CLST). [Chile’s decree](https://www.bcn.cl/leychile/Navegar?idNorma=1225724)
+confirms the two fixed-offset regions. [Morocco’s announcement](https://www.cg.gov.ma/fr/node/13036)
+sets the return to GMT at 2 a.m. local time.
+
 ## Using the bundled IANA database
 
 Zonex includes a 2026f snapshot. If your app already uses current Tzdata

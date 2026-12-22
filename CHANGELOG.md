@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Distinguish Magallanes and Aysén from seasonal Chile Time in English.
+  Santiago uses CLT/CLST. Casablanca and El Aaiún use Morocco Time and
+  Western Sahara Time with GMT from September 20, 2026.
 - Resolve renamed IANA zones such as `Asia/Kolkata` and `Europe/Kyiv`
   through CLDR's aliases for localized names and Windows mappings. Keep
   the IANA identifiers and offsets. Add English fallback names for Palmer

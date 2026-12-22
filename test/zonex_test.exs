@@ -153,8 +153,12 @@ defmodule ZonexTest do
              "heure d’été irlandaise"
   end
 
-  test "Canadian display names change at each skipped fallback in lookups and lists" do
+  test "fixed-offset Chilean and Canadian names take effect in lookups and lists" do
     for {id, from, old, summer, short, label, abbr} <- [
+          {"America/Punta_Arenas", ~U[2016-12-04 03:00:00Z], "Chile Time", "Chile Summer Time",
+           "-03", "Magallanes Time", "UTC−3"},
+          {"America/Coyhaique", ~U[2025-03-20 03:00:00Z], "Chile Time", "Chile Summer Time",
+           "-03", "Aysén Time", "UTC−3"},
           {"America/Winnipeg", ~U[2026-11-01 07:00:00Z], "Central Time", "Central Daylight Time",
            "CDT", "Manitoba Standard Time", "MBT"},
           {"America/Edmonton", ~U[2026-11-01 08:00:00Z], "Mountain Time",
@@ -178,6 +182,55 @@ defmodule ZonexTest do
       assert zone.zone == Timex.Timezone.get(id, from)
       assert zone.offset == prior.offset
       refute zone.dst
+    end
+  end
+
+  test "Morocco and Western Sahara use local names from the return to GMT" do
+    before = ~U[2026-09-20 00:59:59Z]
+    from = ~U[2026-09-20 01:00:00Z]
+
+    for {id, old, label} <- [
+          {"Africa/Casablanca", "Morocco Standard Time", "Morocco Time"},
+          {"Africa/El_Aaiun", "Africa/El_Aaiun", "Western Sahara Time"}
+        ] do
+      prior = Zonex.get_canonical!(id, before)
+      assert {prior.long_name, prior.offset} == {old, 3600}
+      assert prior in Zonex.list_canonical(before)
+
+      zone = Zonex.get_canonical!(id, from)
+      assert {zone.generic_long_name, zone.long_name, zone.abbreviation} == {label, label, "GMT"}
+      assert zone.offset == 0
+      assert zone in Zonex.list_canonical(from)
+      assert zone.meta_zone.name == "Europe_Western"
+      refute zone.dst
+    end
+  end
+
+  test "Santiago and Lisbon still change clocks while their former peers stay fixed" do
+    for {instant, chile, portugal} <- [
+          {~U[2027-01-15 12:00:00Z], {"Chile Summer Time", "CLST", -10_800}, {"WET", 0}},
+          {~U[2027-07-15 12:00:00Z], {"Chile Standard Time", "CLT", -14_400}, {"WEST", 3600}}
+        ] do
+      zones = Map.new(Zonex.list_canonical(instant), &{&1.name, &1})
+      santiago = zones["America/Santiago"]
+      lisbon = zones["Europe/Lisbon"]
+      assert santiago.generic_long_name == "Chile Time"
+      assert {santiago.long_name, santiago.abbreviation, santiago.offset} == chile
+      assert {lisbon.abbreviation, lisbon.offset} == portugal
+      assert zones["America/Punta_Arenas"].offset == -10_800
+      assert zones["America/Coyhaique"].offset == -10_800
+      assert zones["Africa/Casablanca"].offset == 0
+      assert zones["Africa/El_Aaiun"].offset == 0
+    end
+  end
+
+  test "Chilean and Moroccan overrides leave localized and underlying names alone" do
+    for id <-
+          ~w(America/Santiago America/Punta_Arenas America/Coyhaique Africa/Casablanca Africa/El_Aaiun) do
+      zone = Zonex.get_canonical!(id, ~U[2027-07-15 12:00:00Z], locale: :fr)
+      assert zone.generic_long_name == zone.meta_zone.long.generic
+      assert zone.long_name == zone.meta_zone.long.current
+      assert zone.abbreviation == zone.zone.abbreviation
     end
   end
 
