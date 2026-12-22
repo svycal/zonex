@@ -28,3 +28,6 @@ zonex-*.tar
 # Dialyzer
 /priv/plts/*.plt
 /priv/plts/*.plt.hash
+
+# Amp orb portals
+/.amp/portals/*

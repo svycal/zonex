@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+echo 'Installing Erlang/OTP 27 and Elixir 1.19'
+packages=(erlang-dev erlang-dialyzer erlang-inets erlang-parsetools erlang-tools erlang-xmerl unzip)
+if [[ $(dpkg-query -W -f='${db:Status-Status}\n' "${packages[@]}" 2>/dev/null | grep -cx installed) != ${#packages[@]} ]]; then
+  time sudo apt-get update -qq
+  time sudo apt-get install -y --no-install-recommends "${packages[@]}"
+fi
+
+version=v1.19.7-otp-27
+elixir_dir="$HOME/.local/share/elixir/$version"
+if [[ ! -x "$elixir_dir/bin/elixir" ]]; then
+  archive=$(mktemp)
+  trap 'rm -f "$archive"' EXIT
+  time curl --compressed -fsSL --retry 3 "https://builds.hex.pm/builds/elixir/$version.zip" -o "$archive"
+  echo "b0b714f6c2d402134611166c7859226ca061f932479d5a8e50d0563f5c829fe0  $archive" | sha256sum -c -
+  mkdir -p "$elixir_dir"
+  unzip -qo "$archive" -d "$elixir_dir"
+fi
+mkdir -p "$HOME/.local/bin"
+ln -sfn "$elixir_dir"/bin/{elixir,elixirc,iex,mix} "$HOME/.local/bin/"
+elixir --version
+
+echo 'Installing Mix tools and locked dependencies'
+time mix local.hex --if-missing --force
+time mix local.rebar --if-missing --force
+time mix deps.get --check-locked
+
+echo 'Compiling Zonex and dependencies for test and development'
+time MIX_ENV=test mix compile
+time MIX_ENV=dev mix compile
