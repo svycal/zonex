@@ -10,6 +10,42 @@ defmodule ZonexTest do
     end)
   end
 
+  test "canonical zones sharing an English generic name follow the same clock schedule" do
+    # Keep the first full year after the 2026 changes as a regression case.
+    year = max(2027, Date.utc_today().year)
+
+    for year <- Enum.uniq([2027 | Enum.to_list(year..(year + 4))]) do
+      start = DateTime.new!(Date.new!(year, 1, 1), ~T[00:00:00])
+      first = elem(DateTime.to_gregorian_seconds(start), 0)
+      last = :calendar.datetime_to_gregorian_seconds({{year + 1, 1, 1}, {0, 0, 0}})
+
+      collisions =
+        Zonex.list_canonical(start, locale: :en)
+        |> Enum.group_by(& &1.generic_long_name, & &1.name)
+        |> Enum.reject(fn {_label, ids} ->
+          length(Enum.uniq_by(ids, &clock_schedule(&1, first, last))) == 1
+        end)
+
+      assert collisions == [], "Different clock schedules in #{year}: #{inspect(collisions)}"
+    end
+  end
+
+  test "English qualifiers change only the generic name from the regional transition" do
+    id = "America/Mexico_City"
+    assert Zonex.get_canonical!(id, ~U[2022-10-30 06:59:59Z]).generic_long_name == "Central Time"
+    zone = Zonex.get_canonical!(id, ~U[2022-10-30 07:00:00Z])
+    assert zone.generic_long_name == "Central Time (Mexico)"
+    assert zone.meta_zone.long.generic == "Central Time"
+    assert zone.long_name == "Central Standard Time"
+    assert zone.abbreviation == "CST"
+
+    instant = ~U[2027-07-01 00:00:00Z]
+    assert Zonex.get_canonical!("America/Ojinaga", instant).generic_long_name == "Central Time"
+    assert Zonex.get_canonical!("US/Arizona", instant).generic_long_name == "Arizona Time"
+    french = Zonex.get_canonical!(id, instant, locale: :fr)
+    assert french.generic_long_name == french.meta_zone.long.generic
+  end
+
   test "aliases don't include canonical names" do
     Enum.each(all_canonical(), fn %{aliases: aliases} ->
       Enum.each(aliases, fn aliaz ->
@@ -451,6 +487,19 @@ defmodule ZonexTest do
 
   test "maps the 'UTC' time zone to 'Etc/UTC'" do
     assert Zonex.get_canonical!("UTC", now()).name == "Etc/UTC"
+  end
+
+  defp clock_schedule(id, first, last) do
+    {:ok, periods} = Tzdata.periods(id)
+
+    # Ignore changes to abbreviations or DST status that don't move the clock.
+    for period <- periods,
+        period.until.utc == :max or period.until.utc > first,
+        period.from.utc == :min or period.from.utc < last do
+      from = if period.from.utc == :min, do: first, else: max(first, period.from.utc)
+      {from, period.utc_off + period.std_off}
+    end
+    |> Enum.dedup_by(&elem(&1, 1))
   end
 
   defp all_canonical do

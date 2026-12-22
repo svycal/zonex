@@ -41,10 +41,21 @@ Then, let Zonex know what CLDR backend module to use in your application config:
 config :zonex, cldr_backend: MyApp.Cldr
 ```
 
-## Canadian time changes in 2026
+## Choosing a display name
 
 Use `generic_long_name` for a year-round label and `long_name` and
-`abbreviation` for the requested instant. Starting at 2 a.m. local time on
+`abbreviation` for the requested instant. In English, Zonex distinguishes
+zones with different clock schedules, even if their winter and summer offsets
+match. For example, Cairo uses “Egypt Time” and Athens uses “Eastern European
+Time” because they change clocks on different dates.
+
+Locations that follow the same schedule can share a label. Store the IANA
+`name` for scheduling: rules can change and a display name is not a unique ID.
+The original CLDR label is available in `meta_zone.long.generic` when present.
+
+## Canadian time changes in 2026
+
+Starting at 2 a.m. local time on
 November 1, 2026, when these regions skipped the usual clock change, English
 lookups and lists use the following labels:
 

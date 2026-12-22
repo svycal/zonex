@@ -186,6 +186,45 @@ defmodule Zonex do
   # Use the start of each region's current clock rules in UTC. The English
   # labels distinguish zones that CLDR groups despite different schedules.
   @display_names %{
+    # Mountain Time
+    "America/Phoenix" => {~U[1967-10-29 08:00:00Z], "Arizona Time", nil},
+    "America/Dawson_Creek" => {~U[1972-08-30 09:00:00Z], "Mountain Time (Northeastern BC)", nil},
+    "America/Fort_Nelson" => {~U[2015-03-08 10:00:00Z], "Mountain Time (Northeastern BC)", nil},
+    # Central Time. Mexican border zones that still change clocks keep Central Time.
+    "America/Regina" => {~U[1960-04-24 09:00:00Z], "Saskatchewan Time", nil},
+    "America/Swift_Current" => {~U[1972-04-30 09:00:00Z], "Saskatchewan Time", nil},
+    "America/Bahia_Banderas" => {~U[2022-10-30 07:00:00Z], "Central Time (Mexico)", nil},
+    "America/Chihuahua" => {~U[2022-10-30 08:00:00Z], "Central Time (Mexico)", nil},
+    "America/Merida" => {~U[2022-10-30 07:00:00Z], "Central Time (Mexico)", nil},
+    "America/Mexico_City" => {~U[2022-10-30 07:00:00Z], "Central Time (Mexico)", nil},
+    "America/Monterrey" => {~U[2022-10-30 07:00:00Z], "Central Time (Mexico)", nil},
+    "America/Belize" => {~U[1983-02-12 05:00:00Z], "Central America Time", nil},
+    "America/Costa_Rica" => {~U[1992-03-15 05:00:00Z], "Central America Time", nil},
+    "America/El_Salvador" => {~U[1988-09-25 05:00:00Z], "Central America Time", nil},
+    "America/Guatemala" => {~U[2006-10-01 05:00:00Z], "Central America Time", nil},
+    "America/Managua" => {~U[2006-10-01 06:00:00Z], "Central America Time", nil},
+    "America/Tegucigalpa" => {~U[2006-08-07 05:00:00Z], "Central America Time", nil},
+    # Eastern and Atlantic Time
+    "America/Cancun" => {~U[2015-02-01 08:00:00Z], "Eastern Time (Cancún)", nil},
+    "America/Jamaica" => {~U[1983-10-30 06:00:00Z], "Jamaica Time", nil},
+    "America/Panama" => {~U[1908-04-22 05:19:36Z], "Panama Time", nil},
+    "America/Barbados" => {~U[1980-09-25 05:00:00Z], "Atlantic Time (Caribbean)", nil},
+    "America/Martinique" => {~U[1980-09-28 03:00:00Z], "Atlantic Time (Caribbean)", nil},
+    "America/Puerto_Rico" => {~U[1945-09-30 05:00:00Z], "Atlantic Time (Caribbean)", nil},
+    "America/Santo_Domingo" => {~U[2000-12-03 06:00:00Z], "Atlantic Time (Caribbean)", nil},
+    # Australian Eastern and Central Time
+    "Australia/Brisbane" =>
+      {~U[1992-02-29 16:00:00Z], "Australian Eastern Time (Queensland)", nil},
+    "Australia/Lindeman" =>
+      {~U[1994-03-05 16:00:00Z], "Australian Eastern Time (Queensland)", nil},
+    "Australia/Darwin" =>
+      {~U[1944-03-25 16:30:00Z], "Australian Central Time (Northern Territory)", nil},
+    # These zones use the same offsets as Athens, but switch at different instants.
+    "Africa/Cairo" => {~U[2023-04-27 22:00:00Z], "Egypt Time", nil},
+    "Asia/Beirut" => {~U[1999-03-27 22:00:00Z], "Lebanon Time", nil},
+    "Asia/Gaza" => {~U[2026-03-28 00:00:00Z], "Palestine Time", nil},
+    "Asia/Hebron" => {~U[2026-03-28 00:00:00Z], "Palestine Time", nil},
+    # Other regional labels and abbreviations
     "Africa/Algiers" => {~U[1981-05-01 00:00:00Z], "Algeria Time", :keep},
     "Antarctica/Troll" => {~U[2005-02-12 00:00:00Z], "Troll Station Time", :keep},
     "Africa/Tunis" => {~U[2008-10-26 01:00:00Z], "Tunisia Time", :keep},

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Distinguish English `generic_long_name` values for zones with different
+  clock schedules across North America, Central America, the Caribbean,
+  Australia and the Eastern European time group. For example, Phoenix now
+  uses “Arizona Time” while Denver keeps “Mountain Time”. Seasonal names
+  and abbreviations are unchanged by these qualifiers.
 - Use Algeria Time, Tunisia Time, Libya Time, Kaliningrad Time and Troll
   Station Time in English from the start of each zone's current clock rules.
   Keep Tzdata's abbreviations, including Troll Station's seasonal +00/+02.
