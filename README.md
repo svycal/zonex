@@ -79,6 +79,20 @@ Since the Magallanes split, `America/Santiago` displays Chile Standard Time
 confirms the two fixed-offset regions. [Morocco’s announcement](https://www.cg.gov.ma/fr/node/13036)
 sets the return to GMT at 2 a.m. local time.
 
+## Regional names for zones with different clock rules
+
+These English display labels distinguish fixed offsets from European seasonal
+time and Troll Station's two-hour clock change from year-round GMT. The dates
+mark the start of the current rules in IANA 2026f. Abbreviations come from Tzdata.
+
+| IANA zone | Display name | Abbreviation | From (UTC) |
+| --- | --- | --- | --- |
+| Africa/Algiers | Algeria Time | CET | 1981-05-01 00:00 |
+| Africa/Tunis | Tunisia Time | CET | 2008-10-26 01:00 |
+| Africa/Tripoli | Libya Time | EET | 2013-10-25 00:00 |
+| Europe/Kaliningrad | Kaliningrad Time | EET | 2014-10-25 23:00 |
+| Antarctica/Troll | Troll Station Time | +00 or +02 | 2005-02-12 00:00 |
+
 ## Using the bundled IANA database
 
 Zonex includes a 2026f snapshot. If your app already uses current Tzdata

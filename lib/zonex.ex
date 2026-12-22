@@ -183,9 +183,14 @@ defmodule Zonex do
     |> apply_display_names(datetime, opts[:locale])
   end
 
-  # CLDR groups fixed-offset regions with zones that still change clocks.
-  # Use the start of the permanent period in each region, in UTC.
+  # Use the start of each region's current clock rules in UTC. The English
+  # labels distinguish zones that CLDR groups despite different schedules.
   @display_names %{
+    "Africa/Algiers" => {~U[1981-05-01 00:00:00Z], "Algeria Time", :keep},
+    "Antarctica/Troll" => {~U[2005-02-12 00:00:00Z], "Troll Station Time", :keep},
+    "Africa/Tunis" => {~U[2008-10-26 01:00:00Z], "Tunisia Time", :keep},
+    "Africa/Tripoli" => {~U[2013-10-25 00:00:00Z], "Libya Time", :keep},
+    "Europe/Kaliningrad" => {~U[2014-10-25 23:00:00Z], "Kaliningrad Time", :keep},
     "America/Punta_Arenas" => {~U[2016-12-04 03:00:00Z], "Magallanes Time", "UTC−3"},
     "America/Santiago" => {~U[2016-12-04 03:00:00Z], "Chile Time", {"CLT", "CLST"}},
     "America/Coyhaique" => {~U[2025-03-20 03:00:00Z], "Aysén Time", "UTC−3"},
@@ -201,21 +206,6 @@ defmodule Zonex do
   # Palmer has no current metazone. Ürümqi's name first appears in CLDR 49.
   @fallback_cities %{"Antarctica/Palmer" => "Palmer Land", "Asia/Urumqi" => "Ürümqi"}
 
-  # Some metazones provide a city but no daylight name (e.g. Troll Station).
-  defp apply_display_names(%{name: id, long_name: id, exemplar_city: city} = zone, _, %{
-         language: "en"
-       })
-       when is_binary(city) do
-    %{zone | long_name: city <> " Time"}
-  end
-
-  defp apply_display_names(%{name: id, long_name: id} = zone, _, %{language: "en"})
-       when is_map_key(@fallback_cities, id) do
-    city = @fallback_cities[id]
-    name = city <> " Time"
-    %{zone | generic_long_name: name, long_name: name, exemplar_city: city}
-  end
-
   defp apply_display_names(zone, datetime, %{language: "en"}) do
     with {from, name, abbreviation} <- @display_names[zone.name],
          true <- DateTime.compare(datetime, from) != :lt do
@@ -223,15 +213,30 @@ defmodule Zonex do
 
       case abbreviation do
         nil -> zone
+        :keep -> %{zone | long_name: name}
         {standard, daylight} -> %{zone | abbreviation: if(zone.dst, do: daylight, else: standard)}
         fixed -> %{zone | long_name: name, abbreviation: fixed}
       end
     else
-      _ -> zone
+      _ -> fallback_display_name(zone)
     end
   end
 
   defp apply_display_names(zone, _, _), do: zone
+
+  defp fallback_display_name(%{name: id, long_name: id, exemplar_city: city} = zone)
+       when is_binary(city) do
+    %{zone | long_name: city <> " Time"}
+  end
+
+  defp fallback_display_name(%{name: id, long_name: id} = zone)
+       when is_map_key(@fallback_cities, id) do
+    city = @fallback_cities[id]
+    name = city <> " Time"
+    %{zone | generic_long_name: name, long_name: name, exemplar_city: city}
+  end
+
+  defp fallback_display_name(zone), do: zone
 
   defp build_generic_long_name(_, %{long: %{generic: name}}, _)
        when is_binary(name),

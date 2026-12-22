@@ -153,6 +153,47 @@ defmodule ZonexTest do
              "heure d’été irlandaise"
   end
 
+  test "regional English names start with the current clock rules and keep local abbreviations" do
+    for {id, from, previous, label, abbr, offset} <- [
+          {"Africa/Algiers", ~U[1981-05-01 00:00:00Z], "Western European Time", "Algeria Time",
+           "CET", 3600},
+          {"Africa/Tunis", ~U[2008-10-26 01:00:00Z], "Central European Time", "Tunisia Time",
+           "CET", 3600},
+          {"Africa/Tripoli", ~U[2013-10-25 00:00:00Z], "Central European Time", "Libya Time",
+           "EET", 7200},
+          {"Europe/Kaliningrad", ~U[2014-10-25 23:00:00Z], "Further-eastern European Time",
+           "Kaliningrad Time", "EET", 7200},
+          {"Antarctica/Troll", ~U[2005-02-12 00:00:00Z], "Greenwich Mean Time",
+           "Troll Station Time", "+00", 0}
+        ] do
+      prior = Zonex.get_canonical!(id, DateTime.add(from, -1))
+      assert prior.generic_long_name == previous
+      assert prior.long_name == prior.meta_zone.long.current
+
+      zone = Zonex.get_canonical!(id, from)
+      assert {zone.generic_long_name, zone.long_name} == {label, label}
+      assert {zone.abbreviation, zone.offset} == {abbr, offset}
+      assert zone in Zonex.list_canonical(from)
+
+      french = Zonex.get_canonical!(id, ~U[2027-01-01 00:00:00Z], locale: :fr)
+      assert french.long_name == french.meta_zone.long.current
+      refute french.generic_long_name == label
+    end
+  end
+
+  test "Troll Station keeps its name through its two-hour clock change" do
+    for {instant, abbr, offset} <- [
+          {~U[2027-03-28 00:59:59Z], "+00", 0},
+          {~U[2027-03-28 01:00:00Z], "+02", 7200}
+        ] do
+      zone = Zonex.get_canonical!("Antarctica/Troll", instant)
+      assert zone.generic_long_name == "Troll Station Time"
+      assert zone.long_name == "Troll Station Time"
+      assert {zone.abbreviation, zone.offset} == {abbr, offset}
+      assert zone.meta_zone.name == "GMT"
+    end
+  end
+
   test "fixed-offset Chilean and Canadian names take effect in lookups and lists" do
     for {id, from, old, summer, short, label, abbr} <- [
           {"America/Punta_Arenas", ~U[2016-12-04 03:00:00Z], "Chile Time", "Chile Summer Time",
@@ -318,7 +359,6 @@ defmodule ZonexTest do
           {"Asia/Kathmandu", "Nepal Time"},
           {"Europe/Kyiv", "Eastern European Summer Time"},
           {"Antarctica/Palmer", "Palmer Land Time"},
-          {"Antarctica/Troll", "Troll Station Time"},
           {"Asia/Urumqi", "Ürümqi Time"}
         ] do
       assert zones[id].long_name == name
