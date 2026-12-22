@@ -119,9 +119,12 @@ defmodule ZonexTest do
     zone = Zonex.get_canonical!("Europe/London", ~U[2022-06-01 00:00:00Z])
     assert zone.long_name == "British Summer Time"
 
-    # Olson name if meta zone is not available
-    zone = Zonex.get_canonical!("America/Argentina/Mendoza", ~U[2022-06-01 00:00:00Z])
+    # Mendoza has a gap in its CLDR history from May to September 2004.
+    zone = Zonex.get_canonical!("America/Argentina/Mendoza", ~U[2004-06-01 00:00:00Z])
     assert zone.long_name == "America/Argentina/Mendoza"
+
+    zone = Zonex.get_canonical!("America/Argentina/Mendoza", ~U[2022-06-01 00:00:00Z])
+    assert zone.long_name == "Argentina Standard Time"
 
     # Generic name for UTC
     zone = Zonex.get_canonical!("Etc/UTC", ~U[2022-01-01 00:00:00Z])
@@ -234,6 +237,43 @@ defmodule ZonexTest do
     Enum.each(all_canonical(), fn %{zone: zone} ->
       assert %Timex.TimezoneInfo{} = zone
     end)
+  end
+
+  test "uses CLDR aliases for names and territories without changing the IANA zone" do
+    zone = Zonex.get_canonical!("Asia/Kolkata", now())
+    assert zone == Zonex.get_canonical!("Asia/Calcutta", now())
+    assert zone.name == "Asia/Kolkata"
+    assert "Asia/Calcutta" in zone.aliases
+    assert zone.formatted_offset == "+05:30"
+    assert zone.meta_zone.name == "India"
+    assert zone.golden
+    assert zone.windows_zone.name == "India Standard Time"
+    assert zone.exemplar_city == "Kolkata"
+
+    french = Zonex.get_canonical!("Asia/Kolkata", now(), locale: :fr)
+    assert french.long_name == "heure de l’Inde"
+    assert french.exemplar_city == "Calcutta"
+  end
+
+  test "lists renamed zones and uses location names when English data is missing" do
+    instant = ~U[2027-07-01 00:00:00Z]
+    zones = Map.new(Zonex.list_canonical(instant), &{&1.name, &1})
+
+    for {id, name} <- [
+          {"America/Nuuk", "Greenland Summer Time"},
+          {"America/Indiana/Indianapolis", "Eastern Daylight Time"},
+          {"Asia/Kathmandu", "Nepal Time"},
+          {"Europe/Kyiv", "Eastern European Summer Time"},
+          {"Antarctica/Palmer", "Palmer Land Time"},
+          {"Antarctica/Troll", "Troll Station Time"},
+          {"Asia/Urumqi", "Ürümqi Time"}
+        ] do
+      assert zones[id].long_name == name
+      assert zones[id] == Zonex.get_canonical!(id, instant)
+    end
+
+    assert Zonex.get_canonical!("Antarctica/Palmer", ~U[2015-07-01 00:00:00Z]).generic_long_name ==
+             "Chile Time"
   end
 
   test "looks up aliases" do

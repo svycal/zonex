@@ -16,7 +16,7 @@ defmodule Zonex.WindowsZones do
   """
   @spec standard_name(zone_name :: Calendar.time_zone()) :: standard_name() | nil
   def standard_name(zone_name) do
-    :persistent_term.get({__MODULE__, :standard_names})[zone_name]
+    :persistent_term.get({__MODULE__, :standard_names})[Zonex.Aliases.cldr_name(zone_name)]
   end
 
   @doc """

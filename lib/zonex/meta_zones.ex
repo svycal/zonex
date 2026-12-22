@@ -25,7 +25,7 @@ defmodule Zonex.MetaZones do
   end
 
   def rules_for_zone(zone_name) do
-    rules()[zone_name] || []
+    rules()[Zonex.Aliases.cldr_name(zone_name)] || []
   end
 
   @doc """
@@ -49,7 +49,7 @@ defmodule Zonex.MetaZones do
   """
   @spec territories(zone_name :: Calendar.time_zone(), mzone :: meta_zone_name()) :: [territory()]
   def territories(zone_name, mzone) do
-    values = territories_map()[zone_name] || []
+    values = territories_map()[Zonex.Aliases.cldr_name(zone_name)] || []
 
     Enum.reduce(values, [], fn value, acc ->
       if value.mzone == mzone do

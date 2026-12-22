@@ -193,6 +193,24 @@ defmodule Zonex do
     "America/Winnipeg" => {~U[2026-11-01 07:00:00Z], "Manitoba Standard Time", "MBT"}
   }
 
+  # Palmer has no current metazone. Ürümqi's name first appears in CLDR 49.
+  @fallback_cities %{"Antarctica/Palmer" => "Palmer Land", "Asia/Urumqi" => "Ürümqi"}
+
+  # Some metazones provide a city but no daylight name (e.g. Troll Station).
+  defp apply_display_names(%{name: id, long_name: id, exemplar_city: city} = zone, _, %{
+         language: "en"
+       })
+       when is_binary(city) do
+    %{zone | long_name: city <> " Time"}
+  end
+
+  defp apply_display_names(%{name: id, long_name: id} = zone, _, %{language: "en"})
+       when is_map_key(@fallback_cities, id) do
+    city = @fallback_cities[id]
+    name = city <> " Time"
+    %{zone | generic_long_name: name, long_name: name, exemplar_city: city}
+  end
+
   defp apply_display_names(zone, datetime, %{language: "en"}) do
     with {from, name, abbreviation} <- @display_names[zone.name],
          true <- DateTime.compare(datetime, from) != :lt do
@@ -297,7 +315,7 @@ defmodule Zonex do
     rules = MetaZones.rules_for_zone(zone_name)
 
     with {:ok, mzone} <- MetaZones.resolve(rules, datetime),
-         {:ok, info} <- name_info(zone_name, mzone, opts) do
+         {:ok, info} <- name_info(Aliases.cldr_name(zone_name), mzone, opts) do
       %MetaZone{
         name: mzone,
         territories: MetaZones.territories(zone_name, mzone),

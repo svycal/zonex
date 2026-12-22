@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Resolve renamed IANA zones such as `Asia/Kolkata` and `Europe/Kyiv`
+  through CLDR's aliases for localized names and Windows mappings. Keep
+  the IANA identifiers and offsets. Add English fallback names for Palmer
+  Land, Troll Station and Ürümqi when the locale data has no name.
 - Update metazone and Windows mappings to Unicode CLDR 49. This corrects
   names in Mexico, Jordan, Syria and Kazakhstan. Update your `ex_cldr`
   dependency for newer translations, including Kazakhstan and Greenland.
