@@ -27,8 +27,11 @@ defmodule ZonexTest do
   end
 
   test "flags legacy zones" do
-    assert Zonex.get_canonical!("EST", now()).legacy
-    assert Zonex.get_canonical!("CST6CDT", now()).legacy
+    # Recent Tzdata releases link these names to non-legacy zones.
+    for name <- ["EST", "CST6CDT"] do
+      assert Zonex.get_canonical!(name, now()).legacy == Tzdata.canonical_zone?(name)
+    end
+
     refute Zonex.get_canonical!("America/Chicago", now()).legacy
   end
 
@@ -123,6 +126,77 @@ defmodule ZonexTest do
     # Generic name for UTC
     zone = Zonex.get_canonical!("Etc/UTC", ~U[2022-01-01 00:00:00Z])
     assert zone.long_name == "Coordinated Universal Time"
+  end
+
+  test "Canadian display names change at each skipped fallback in lookups and lists" do
+    for {id, from, old, summer, short, label, abbr} <- [
+          {"America/Winnipeg", ~U[2026-11-01 07:00:00Z], "Central Time", "Central Daylight Time",
+           "CDT", "Manitoba Standard Time", "MBT"},
+          {"America/Edmonton", ~U[2026-11-01 08:00:00Z], "Mountain Time",
+           "Mountain Daylight Time", "MDT", "Alberta Time", "ABT"},
+          {"America/Inuvik", ~U[2026-11-01 08:00:00Z], "Mountain Time", "Mountain Daylight Time",
+           "MDT", "Northwest Territories Time", "NTT"},
+          {"America/Vancouver", ~U[2026-11-01 09:00:00Z], "Pacific Time", "Pacific Daylight Time",
+           "PDT", "Pacific Time (British Columbia)", "PCT"}
+        ] do
+      before = DateTime.add(from, -1)
+      assert {:ok, prior} = Zonex.get_canonical(id, before)
+
+      assert {prior.generic_long_name, prior.long_name, prior.abbreviation} ==
+               {old, summer, short}
+
+      assert prior in Zonex.list_canonical(before)
+
+      zone = Zonex.get_canonical!(id, from)
+      assert {zone.generic_long_name, zone.long_name, zone.abbreviation} == {label, label, abbr}
+      assert zone in Zonex.list_canonical(from)
+      assert zone.zone == Timex.Timezone.get(id, from)
+      assert zone.offset == prior.offset
+      refute zone.dst
+    end
+  end
+
+  test "Canadian offsets stay fixed through winter and summer" do
+    for instant <- [~U[2026-12-01 00:00:00Z], ~U[2027-07-01 00:00:00Z]] do
+      zones = Map.new(Zonex.list_canonical(instant), &{&1.name, &1})
+      assert zones["America/Vancouver"].formatted_offset == "-07:00"
+      assert zones["America/Edmonton"].formatted_offset == "-06:00"
+      assert zones["America/Inuvik"].formatted_offset == "-06:00"
+      assert zones["America/Winnipeg"].formatted_offset == "-05:00"
+    end
+  end
+
+  test "US Pacific keeps seasonal names and abbreviations after the split" do
+    id = "America/Los_Angeles"
+    prior = Zonex.get_canonical!(id, ~U[2026-11-01 08:59:59Z])
+    assert prior.generic_long_name == "Pacific Time"
+
+    for {instant, name, abbr, offset} <- [
+          {~U[2026-11-01 09:00:00Z], "Pacific Standard Time", "PST", "-08:00"},
+          {~U[2027-07-01 00:00:00Z], "Pacific Daylight Time", "PDT", "-07:00"}
+        ] do
+      zone = Zonex.get_canonical!(id, instant, locale: "en-US")
+      assert zone.generic_long_name == "Pacific Time (US)"
+      assert {zone.long_name, zone.abbreviation, zone.formatted_offset} == {name, abbr, offset}
+      assert zone in Zonex.list_canonical(instant)
+      assert Zonex.get_canonical!("Canada/Pacific", instant).abbreviation == "PCT"
+    end
+  end
+
+  test "Canadian aliases follow the canonical zone and respect the process locale" do
+    instant = ~U[2026-12-01 00:00:00Z]
+    zone = Zonex.get_canonical!("America/Vancouver", instant)
+    assert zone == Zonex.get_canonical!("Canada/Pacific", instant)
+    assert zone.meta_zone.name == "America_Pacific"
+    assert zone.abbreviation == "PCT"
+
+    french = Zonex.get_canonical!("Canada/Pacific", instant, locale: :fr)
+    assert french.generic_long_name == "heure du Pacifique nord-américain"
+    assert french.long_name == french.meta_zone.long.current
+    assert french.abbreviation == french.zone.abbreviation
+    Zonex.Cldr.put_locale(:fr)
+    assert french == Zonex.get_canonical!("Canada/Pacific", instant)
+    assert zone == Zonex.get_canonical!("Canada/Pacific", instant, locale: :en)
   end
 
   test "accepts a locale option" do

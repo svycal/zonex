@@ -40,3 +40,41 @@ Then, let Zonex know what CLDR backend module to use in your application config:
 
 config :zonex, cldr_backend: MyApp.Cldr
 ```
+
+## Canadian time changes in 2026
+
+Use `generic_long_name` for a year-round label and `long_name` and
+`abbreviation` for the requested instant. Starting at 2 a.m. local time on
+November 1, 2026, when these regions skipped the usual clock change, English
+lookups and lists use the following labels:
+
+| IANA zone | Generic name | Abbreviation |
+| --- | --- | --- |
+| [America/Vancouver](https://www2.gov.bc.ca/gov/content/governments/celebrating-british-columbia/daylight-saving-time) | Pacific Time (British Columbia) | PCT |
+| America/Los_Angeles | Pacific Time (US) | PST or PDT |
+| [America/Edmonton](https://www.alberta.ca/albertas-new-time-system-abt) | Alberta Time | ABT |
+| [America/Inuvik](https://www.gov.nt.ca/en/newsroom/northwest-territories-ends-seasonal-time-change) | Northwest Territories Time | NTT |
+| [America/Winnipeg](https://www.gov.mb.ca/timechange/) | Manitoba Standard Time | MBT |
+
+The Canadian long names match their generic names. Los Angeles keeps
+“Pacific Standard Time” and “Pacific Daylight Time”. Other languages still
+use CLDR. The nested `meta_zone` and `zone` fields retain the original CLDR
+and Timex data, so their names and abbreviations can differ from the display
+fields. Tzdata still determines UTC offsets and DST.
+
+## Using the bundled IANA database
+
+Zonex includes a 2026f snapshot. If your app already uses current Tzdata
+rules, no configuration change is needed. To use the snapshot offline
+from the first boot, add this to `config/runtime.exs`:
+
+```elixir
+config :tzdata,
+  data_dir: Application.app_dir(:zonex, "priv/tzdata"),
+  autoupdate: :disabled
+```
+
+This pins Tzdata for the entire application. Upgrade the snapshot to get
+future rule changes. If you use automatic updates, seed your writable
+Tzdata directory with the bundled `release_ets` file instead, keeping any
+newer releases. Check the active version with `Tzdata.tzdata_version()`.

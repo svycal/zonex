@@ -4,6 +4,15 @@ Releases are run by the `release` agent skill in [`.agents/skills/release`](.age
 
 The skill picks the version from the `Unreleased` changelog entries, bumps it, runs the tests, and commits. It then stops for your approval before pushing and tagging. You run `mix hex.publish` yourself, since it needs your Hex credentials. After you confirm the publish, the skill creates the GitHub release.
 
+## Refreshing the bundled IANA snapshot
+
+Run `mix run -e 'IO.inspect(Tzdata.DataBuilder.load_and_save_table())'` to
+build the latest IANA data with the locked Tzdata dependency. If it reports
+a new release, keep only the newest `.ets` in `priv/tzdata/release_ets/`,
+remove the generated `priv/tzdata/latest_remote_poll.txt`, and update the
+README and changelog. Verify the version in a fresh process with
+`mix run -e 'IO.puts(Tzdata.tzdata_version())'` and run `mix test`.
+
 ## Manual
 
 If you're releasing without the skill, follow these steps:

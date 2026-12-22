@@ -28,6 +28,7 @@ defmodule Zonex do
   @spec list_canonical(instant :: DateTime.t(), opts :: Keyword.t()) :: [Zone.t()]
   def list_canonical(%DateTime{} = instant, opts \\ []) do
     aliases = Aliases.forward_mapping()
+    opts = resolve_locale(opts)
 
     Tzdata.canonical_zone_list()
     |> Enum.map(&cast(&1, instant, aliases, opts))
@@ -62,7 +63,7 @@ defmodule Zonex do
   def get_canonical(zone_name, %DateTime{} = instant, opts) do
     cond do
       Tzdata.canonical_zone?(zone_name) ->
-        {:ok, cast(zone_name, instant, Aliases.forward_mapping(), opts)}
+        {:ok, cast(zone_name, instant, Aliases.forward_mapping(), resolve_locale(opts))}
 
       mapped_name = Tzdata.links()[zone_name] ->
         get_canonical(mapped_name, instant, opts)
@@ -145,6 +146,13 @@ defmodule Zonex do
 
   # Private helpers
 
+  defp resolve_locale(opts) do
+    case cldr_backend().validate_locale(opts[:locale] || cldr_backend().get_locale()) do
+      {:ok, locale} -> Keyword.put(opts, :locale, locale)
+      _ -> opts
+    end
+  end
+
   defp cast(name, datetime, aliases, opts) do
     zone = Timex.Timezone.get(name, datetime)
     offset = Timex.Timezone.total_offset(zone)
@@ -172,7 +180,33 @@ defmodule Zonex do
       dst: dst,
       canonical: true
     }
+    |> apply_display_names(datetime, opts[:locale])
   end
+
+  # The first skipped fallback was at 02:00 local time in each region.
+  # CLDR still groups these zones with their seasonal US counterparts.
+  @display_names %{
+    "America/Vancouver" => {~U[2026-11-01 09:00:00Z], "Pacific Time (British Columbia)", "PCT"},
+    "America/Los_Angeles" => {~U[2026-11-01 09:00:00Z], "Pacific Time (US)", nil},
+    "America/Edmonton" => {~U[2026-11-01 08:00:00Z], "Alberta Time", "ABT"},
+    "America/Inuvik" => {~U[2026-11-01 08:00:00Z], "Northwest Territories Time", "NTT"},
+    "America/Winnipeg" => {~U[2026-11-01 07:00:00Z], "Manitoba Standard Time", "MBT"}
+  }
+
+  defp apply_display_names(zone, datetime, %{language: "en"}) do
+    with {from, name, abbreviation} <- @display_names[zone.name],
+         true <- DateTime.compare(datetime, from) != :lt do
+      if abbreviation do
+        %{zone | generic_long_name: name, long_name: name, abbreviation: abbreviation}
+      else
+        %{zone | generic_long_name: name}
+      end
+    else
+      _ -> zone
+    end
+  end
+
+  defp apply_display_names(zone, _, _), do: zone
 
   defp build_generic_long_name(_, %{long: %{generic: name}}, _)
        when is_binary(name),

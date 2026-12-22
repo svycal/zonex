@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Distinguish Vancouver, Edmonton, Inuvik and Winnipeg in English from
+  their first skipped clock change on November 1, 2026. Los Angeles uses
+  “Pacific Time (US)” as its generic name and keeps seasonal PST/PDT.
+- Bundle IANA 2026f for offline use. See the README for how to opt in
+  without waiting for Tzdata's first automatic update.
+
 ## 0.8.0
 
 - Add `Zonex.observes_dst?/2`, which determines if a zone observes
