@@ -56,7 +56,8 @@ defmodule Zonex do
   other `Etc/` zones and is ordered by IANA identifier.
 
   * `:locale` controls display names only, as in `list_canonical/2`.
-  * `:until` is an exclusive `DateTime` later than `instant`. When supplied,
+  * `:until` is an exclusive `DateTime` later than `instant`. An invalid end
+    or one beyond Tzdata's precomputed coverage raises `ArgumentError`. When supplied,
     locations in a group must have the same total UTC offset throughout
     the window, including every transition. Returned zones still describe
     `instant`. Without `:until`, only the offset at `instant` is compared.
@@ -66,14 +67,15 @@ defmodule Zonex do
   """
   @spec list_representative(DateTime.t(), Keyword.t()) :: [Zone.t()]
   def list_representative(%DateTime{} = instant, opts \\ []) do
-    finish = window_end(instant, Keyword.fetch(opts, :until))
     index = Aliases.index()
+    ids = location_ids(index)
+    finish = window_end(instant, Keyword.fetch(opts, :until), ids)
     {seconds, _} = DateTime.to_gregorian_seconds(instant)
     {preferred, opts} = Keyword.pop(opts, :preferred, [])
     ranks = preferred |> Enum.uniq() |> Enum.with_index() |> Map.new()
     opts = resolve_locale(opts)
 
-    location_ids(index)
+    ids
     |> Enum.map(fn id ->
       [period] = Tzdata.periods_for_time(id, seconds, :utc)
       {group, golden} = representative_group(id, instant, period)
@@ -301,17 +303,44 @@ defmodule Zonex do
     |> apply_display_names(datetime, opts[:locale])
   end
 
-  defp window_end(_, :error), do: nil
+  defp window_end(_, :error, _), do: nil
 
-  defp window_end(instant, {:ok, finish}) do
+  defp window_end(instant, {:ok, finish}, ids) do
     unless is_struct(finish, DateTime) and DateTime.compare(finish, instant) == :gt do
       raise ArgumentError, ":until must be a DateTime later than the start instant"
+    end
+
+    limit = schedule_limit(ids)
+
+    if DateTime.compare(finish, limit) == :gt do
+      raise ArgumentError,
+            ":until must be at or before #{DateTime.to_iso8601(limit)}, the end of Tzdata's precomputed coverage"
     end
 
     # Tzdata transitions fall on whole seconds. Include one at the last
     # second only when the exclusive end extends into that second.
     {seconds, microseconds} = DateTime.to_gregorian_seconds(finish)
     if microseconds == 0, do: seconds, else: seconds + 1
+  end
+
+  # Tzdata's far-future generator cannot model every zone's rules. Only
+  # compare windows covered by stored periods for every candidate location.
+  defp schedule_limit(ids) do
+    version = Tzdata.tzdata_version()
+    key = {__MODULE__, :schedule_limit}
+
+    case :persistent_term.get(key, nil) do
+      {^version, limit} ->
+        limit
+
+      _ ->
+        ends =
+          for id <- ids, {:ok, periods} = Tzdata.periods(id), do: List.last(periods).until.utc
+
+        limit = ends |> Enum.min() |> DateTime.from_gregorian_seconds()
+        :persistent_term.put(key, {version, limit})
+        limit
+    end
   end
 
   defp representatives(ranked, nil), do: Enum.uniq_by(ranked, &elem(&1, 1))

@@ -91,8 +91,10 @@ both observe UTC−7 in July 2026, but only Los Angeles falls back in November:
 Zonex.list_representative(~U[2026-07-01 00:00:00Z], until: ~U[2027-07-01 00:00:00Z])
 ```
 
-The end must be a later `DateTime` and is exclusive. Zonex checks every
-offset change in the active Tzdata snapshot. Regional choices such as
+The end must be a later `DateTime` and is exclusive. If the window extends
+beyond the precomputed periods for any location, Zonex raises `ArgumentError`
+with the latest supported end for the active Tzdata snapshot. Zonex checks
+every offset change in the window. Regional choices such as
 Arizona and northeastern British Columbia remain separate even when their
 clocks agree. Without `:until`, Zonex compares offsets only at the start.
 

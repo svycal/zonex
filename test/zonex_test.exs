@@ -330,6 +330,33 @@ defmodule ZonexTest do
         end
       end
     end
+
+    test "accepts the last covered window but rejects incomplete schedules before lookup" do
+      start = ~U[2027-01-01 00:00:00Z]
+
+      limit =
+        Zonex.list_locations(start)
+        |> Enum.map(fn zone ->
+          {:ok, periods} = Tzdata.periods(zone.name)
+          List.last(periods).until.utc
+        end)
+        |> Enum.min()
+        |> DateTime.from_gregorian_seconds()
+
+      assert Zonex.list_representative(start, until: limit) != []
+
+      for {first, finish} <- [
+            {start, DateTime.add(limit, 1, :microsecond)},
+            {start, ~U[2100-01-01 00:00:00Z]},
+            {~U[2072-05-01 00:00:00Z], ~U[2100-01-01 00:00:00Z]}
+          ] do
+        error =
+          assert_raise ArgumentError, fn -> Zonex.list_representative(first, until: finish) end
+
+        assert error.message =~ ":until"
+        assert error.message =~ DateTime.to_iso8601(limit)
+      end
+    end
   end
 
   test "canonical zones sharing a generic name follow the same clock schedule in each locale" do
