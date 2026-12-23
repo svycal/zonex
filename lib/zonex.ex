@@ -304,7 +304,7 @@ defmodule Zonex do
         rule =
           DisplayNames.resolve(id, instant, period.until.utc, period.utc_off + period.std_off)
 
-        group = if rule, do: rule.name, else: meta
+        group = rule[:group] || rule[:name] || meta
         {group, "001" in MetaZones.territories(id, meta)}
 
       {:error, :meta_zone_not_found} ->

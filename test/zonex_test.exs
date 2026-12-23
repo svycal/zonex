@@ -254,7 +254,26 @@ defmodule ZonexTest do
       ids = Enum.map(Zonex.list_representative(instant), & &1.name)
       assert "America/Vancouver" in ids
       assert "America/Los_Angeles" in ids
-      assert "America/Tijuana" in ids
+      refute "America/Tijuana" in ids
+    end
+
+    test "Los Angeles represents Tijuana but not Vancouver in winter and summer" do
+      for instant <- [~U[2026-12-01 00:00:00Z], ~U[2027-07-01 00:00:00Z]] do
+        defaults = Zonex.list_representative(instant)
+        tijuana = Zonex.get_canonical!("America/Tijuana", instant)
+        assert tijuana.generic_long_name == "Pacific Time"
+        assert Zonex.get_canonical!("America/Vancouver", instant) in defaults
+        preferred = Zonex.list_representative(instant, preferred: ["America/Tijuana"])
+        assert defaults -- preferred == [Zonex.get_canonical!("America/Los_Angeles", instant)]
+        assert preferred -- defaults == [tijuana]
+      end
+    end
+
+    test "Tijuana and Los Angeles remain separate during their different 2009 DST starts" do
+      instant = ~U[2009-03-20 00:00:00Z]
+      zones = Zonex.list_representative(instant, preferred: ["America/Tijuana"])
+      assert Zonex.get_canonical!("America/Tijuana", instant) in zones
+      assert Zonex.get_canonical!("America/Los_Angeles", instant) in zones
     end
   end
 

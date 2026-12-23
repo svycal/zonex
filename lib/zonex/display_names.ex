@@ -258,6 +258,8 @@ defmodule Zonex.DisplayNames do
     "America/Los_Angeles" => %{
       from: ~U[2026-11-01 09:00:00Z],
       name: "Pacific Time (US)",
+      # Only Vancouver leaves the Pacific group. Tijuana still follows US DST.
+      group: "America_Pacific",
       policy: :generic_only
     },
     "America/Edmonton" => %{

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `Zonex.list_representative/2` now keeps Los Angeles and Tijuana together
+  when Vancouver switches to permanent UTC−7. Los Angeles remains the default.
+
 ## 0.9.0
 
 ### Breaking changes
