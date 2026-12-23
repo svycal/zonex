@@ -56,12 +56,17 @@ defmodule Zonex do
   other `Etc/` zones and is ordered by IANA identifier.
 
   * `:locale` controls display names only, as in `list_canonical/2`.
+  * `:until` is an exclusive `DateTime` later than `instant`. When supplied,
+    locations in a group must have the same total UTC offset throughout
+    the window, including every transition. Returned zones still describe
+    `instant`. Without `:until`, only the offset at `instant` is compared.
   * `:preferred` lists canonical IANA identifiers in priority order. The
     first matching location in each group wins. Otherwise Zonex chooses the
     CLDR golden zone, then the alphabetically first identifier.
   """
   @spec list_representative(DateTime.t(), Keyword.t()) :: [Zone.t()]
   def list_representative(%DateTime{} = instant, opts \\ []) do
+    finish = window_end(instant, Keyword.fetch(opts, :until))
     index = Aliases.index()
     {seconds, _} = DateTime.to_gregorian_seconds(instant)
     {preferred, opts} = Keyword.pop(opts, :preferred, [])
@@ -76,7 +81,7 @@ defmodule Zonex do
       {rank, {group, period.utc_off + period.std_off}, period}
     end)
     |> Enum.sort()
-    |> Enum.uniq_by(&elem(&1, 1))
+    |> representatives(finish)
     |> Enum.map(fn {{_, _, id}, _, period} ->
       build_zone(id, id, instant, period, index.aliases, opts)
     end)
@@ -296,6 +301,43 @@ defmodule Zonex do
     |> apply_display_names(datetime, opts[:locale])
   end
 
+  defp window_end(_, :error), do: nil
+
+  defp window_end(instant, {:ok, finish}) do
+    unless is_struct(finish, DateTime) and DateTime.compare(finish, instant) == :gt do
+      raise ArgumentError, ":until must be a DateTime later than the start instant"
+    end
+
+    # Tzdata transitions fall on whole seconds. Include one at the last
+    # second only when the exclusive end extends into that second.
+    {seconds, microseconds} = DateTime.to_gregorian_seconds(finish)
+    if microseconds == 0, do: seconds, else: seconds + 1
+  end
+
+  defp representatives(ranked, nil), do: Enum.uniq_by(ranked, &elem(&1, 1))
+
+  defp representatives(ranked, finish) do
+    ranked
+    |> Enum.group_by(&elem(&1, 1))
+    |> Enum.flat_map(fn
+      {_, [only]} -> [only]
+      {_, candidates} -> Enum.uniq_by(candidates, &offset_changes(&1, finish))
+    end)
+  end
+
+  defp offset_changes({{_, _, id}, {_, offset}, period}, finish) do
+    offset_changes(id, period.until.utc, offset, finish)
+  end
+
+  defp offset_changes(_, at, _, finish) when at == :max or at >= finish, do: []
+
+  defp offset_changes(id, at, previous, finish) do
+    [period] = Tzdata.periods_for_time(id, at, :utc)
+    offset = period.utc_off + period.std_off
+    rest = offset_changes(id, period.until.utc, offset, finish)
+    if offset == previous, do: rest, else: [{at, offset} | rest]
+  end
+
   defp representative_group("Etc/UTC", _, _), do: {:utc, false}
 
   defp representative_group(id, instant, period) do
@@ -304,8 +346,7 @@ defmodule Zonex do
         rule =
           DisplayNames.resolve(id, instant, period.until.utc, period.utc_off + period.std_off)
 
-        group = rule[:group] || rule[:name] || meta
-        {group, "001" in MetaZones.territories(id, meta)}
+        {{meta, rule[:group]}, "001" in MetaZones.territories(id, meta)}
 
       {:error, :meta_zone_not_found} ->
         {id, false}

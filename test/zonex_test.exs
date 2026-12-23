@@ -275,6 +275,61 @@ defmodule ZonexTest do
       assert Zonex.get_canonical!("America/Tijuana", instant) in zones
       assert Zonex.get_canonical!("America/Los_Angeles", instant) in zones
     end
+
+    test "only splits clocks for changes strictly before the end of the window" do
+      start = ~U[2026-07-01 00:00:00Z]
+      split = ~U[2026-11-01 09:00:00Z]
+      vancouver = Zonex.get_canonical!("America/Vancouver", start)
+      before = Zonex.list_representative(start, until: split)
+      refute vancouver in before
+      after_split = Zonex.list_representative(start, until: DateTime.add(split, 1, :microsecond))
+      assert after_split -- before == [vancouver]
+      assert before -- after_split == []
+    end
+
+    test "catches temporary differences even when the start and end offsets agree" do
+      start = ~U[2006-01-01 00:00:00Z]
+      preferred = ~w(America/Tijuana America/Los_Angeles)
+      opts = [preferred: preferred, locale: :fr]
+      angeles = Zonex.get_canonical!("America/Los_Angeles", start, locale: :fr)
+      # Both changes in 2006 match. Only the US moved its DST dates in 2007.
+      refute angeles in Zonex.list_representative(start, [
+               {:until, ~U[2007-01-01 00:00:00Z]} | opts
+             ])
+
+      zones = Zonex.list_representative(start, [{:until, ~U[2009-07-01 00:00:00Z]} | opts])
+      assert angeles in zones
+      assert Zonex.get_canonical!("America/Tijuana", start, locale: :fr) in zones
+    end
+
+    test "keeps regional choices and preferred cities across a multi-year window" do
+      start = ~U[2027-07-01 00:00:00Z]
+      finish = ~U[2030-07-01 00:00:00Z]
+      preferred = ~w(America/Tijuana America/Los_Angeles America/Swift_Current Europe/Athens)
+      zones = Zonex.list_representative(start, until: finish, preferred: preferred, locale: :es)
+      ids = Enum.map(zones, & &1.name)
+      assert ids == Enum.sort(Enum.uniq(ids))
+
+      for id <- ~w(Etc/UTC America/Tijuana America/Vancouver America/Swift_Current
+                   America/Belize America/Phoenix America/Inuvik America/Jamaica America/Panama
+                   America/Punta_Arenas Africa/Tunis Africa/El_Aaiun Europe/Kaliningrad
+                   Africa/Cairo Europe/Athens) do
+        assert id in ids
+      end
+
+      refute "America/Los_Angeles" in ids
+      refute "America/Regina" in ids
+    end
+
+    test "requires a later DateTime when until is supplied" do
+      start = ~U[2027-01-01 00:00:00Z]
+
+      for finish <- [nil, ~D[2027-02-01], start, DateTime.add(start, -1)] do
+        assert_raise ArgumentError, ~r/:until/, fn ->
+          Zonex.list_representative(start, until: finish)
+        end
+      end
+    end
   end
 
   test "canonical zones sharing a generic name follow the same clock schedule in each locale" do

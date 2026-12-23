@@ -83,6 +83,22 @@ Zonex uses CLDR's reference location (the golden zone) or the alphabetically
 first ID. Keep a saved location selectable even if another city represents
 its group.
 
+For recurring events, pass `:until` to separate locations whose clocks
+diverge during the booking window. For example, Los Angeles and Vancouver
+both observe UTC−7 in July 2026, but only Los Angeles falls back in November:
+
+```elixir
+Zonex.list_representative(~U[2026-07-01 00:00:00Z], until: ~U[2027-07-01 00:00:00Z])
+```
+
+The end must be a later `DateTime` and is exclusive. Zonex checks every
+offset change in the active Tzdata snapshot. Regional choices such as
+Arizona and northeastern British Columbia remain separate even when their
+clocks agree. Without `:until`, Zonex compares offsets only at the start.
+
+Returned names and offsets describe the start of the window. If two choices
+still share a label, show `exemplar_city` alongside it to tell them apart.
+
 ### List locations by UTC offset
 
 This example builds `{label, value}` pairs for a select input. It keeps UTC

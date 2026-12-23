@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pass `:until` to `Zonex.list_representative/2` to keep locations separate
+  when their UTC offsets diverge before the end of a scheduling window.
 - `Zonex.list_representative/2` now keeps Los Angeles and Tijuana together
   when Vancouver switches to permanent UTC−7. Los Angeles remains the default.
 
