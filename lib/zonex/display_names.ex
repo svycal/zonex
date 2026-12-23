@@ -1,0 +1,400 @@
+defmodule Zonex.DisplayNames do
+  @moduledoc false
+
+  # Effective instants are UTC so historical lookups keep their own clock rules.
+  @display_names %{
+    "America/Yellowknife" => %{
+      from: ~U[2026-11-01 08:00:00Z],
+      name: "Northwest Territories Time",
+      policy: :fixed,
+      abbreviation: "NTT",
+      fixed_offset: -21_600
+    },
+    "America/Rainy_River" => %{
+      from: ~U[2026-11-01 07:00:00Z],
+      name: "Central Time (Northwestern Ontario)",
+      policy: :fixed,
+      abbreviation: "UTC−5",
+      fixed_offset: -18_000
+    },
+    "America/Atikokan" => %{
+      from: ~U[1945-09-30 07:00:00Z],
+      name: "Eastern Standard Time",
+      policy: :generic_only
+    },
+    "America/Coral_Harbour" => %{
+      from: ~U[1945-09-30 06:00:00Z],
+      name: "Eastern Standard Time",
+      policy: :generic_only
+    },
+    "America/Cayman" => %{
+      from: ~U[1912-02-01 05:07:10Z],
+      name: "Cayman Islands Time",
+      policy: :generic_only
+    },
+    "America/Creston" => %{
+      from: ~U[1918-06-02 08:00:00Z],
+      name: "Mountain Standard Time",
+      policy: :generic_only
+    },
+    "America/Blanc-Sablon" => %{
+      from: ~U[1945-09-30 05:00:00Z],
+      name: "Atlantic Standard Time",
+      policy: :generic_only
+    },
+    # Mountain Time
+    "America/Phoenix" => %{
+      from: ~U[1967-10-29 08:00:00Z],
+      name: "Arizona Time",
+      policy: :generic_only
+    },
+    "America/Dawson_Creek" => %{
+      from: ~U[1972-08-30 09:00:00Z],
+      name: "Mountain Time (Northeastern BC)",
+      policy: :generic_only
+    },
+    "America/Fort_Nelson" => %{
+      from: ~U[2015-03-08 10:00:00Z],
+      name: "Mountain Time (Northeastern BC)",
+      policy: :generic_only
+    },
+    # Central Time. Mexican border zones that still change clocks keep Central Time.
+    "America/Regina" => %{
+      from: ~U[1960-04-24 09:00:00Z],
+      name: "Saskatchewan Time",
+      policy: :generic_only
+    },
+    "America/Swift_Current" => %{
+      from: ~U[1972-04-30 09:00:00Z],
+      name: "Saskatchewan Time",
+      policy: :generic_only
+    },
+    "America/Bahia_Banderas" => %{
+      from: ~U[2022-10-30 07:00:00Z],
+      name: "Central Time (Mexico)",
+      policy: :generic_only
+    },
+    "America/Chihuahua" => %{
+      from: ~U[2022-10-30 08:00:00Z],
+      name: "Central Time (Mexico)",
+      policy: :generic_only
+    },
+    "America/Merida" => %{
+      from: ~U[2022-10-30 07:00:00Z],
+      name: "Central Time (Mexico)",
+      policy: :generic_only
+    },
+    "America/Mexico_City" => %{
+      from: ~U[2022-10-30 07:00:00Z],
+      name: "Central Time (Mexico)",
+      policy: :generic_only
+    },
+    "America/Monterrey" => %{
+      from: ~U[2022-10-30 07:00:00Z],
+      name: "Central Time (Mexico)",
+      policy: :generic_only
+    },
+    "America/Belize" => %{
+      from: ~U[1983-02-12 05:00:00Z],
+      name: "Central America Time",
+      policy: :generic_only
+    },
+    "America/Costa_Rica" => %{
+      from: ~U[1992-03-15 05:00:00Z],
+      name: "Central America Time",
+      policy: :generic_only
+    },
+    "America/El_Salvador" => %{
+      from: ~U[1988-09-25 05:00:00Z],
+      name: "Central America Time",
+      policy: :generic_only
+    },
+    "America/Guatemala" => %{
+      from: ~U[2006-10-01 05:00:00Z],
+      name: "Central America Time",
+      policy: :generic_only
+    },
+    "America/Managua" => %{
+      from: ~U[2006-10-01 06:00:00Z],
+      name: "Central America Time",
+      policy: :generic_only
+    },
+    "America/Tegucigalpa" => %{
+      from: ~U[2006-08-07 05:00:00Z],
+      name: "Central America Time",
+      policy: :generic_only
+    },
+    # Eastern and Atlantic Time
+    "America/Cancun" => %{
+      from: ~U[2015-02-01 08:00:00Z],
+      name: "Eastern Time (Cancún)",
+      policy: :generic_only
+    },
+    "America/Jamaica" => %{
+      from: ~U[1983-10-30 06:00:00Z],
+      name: "Jamaica Time",
+      policy: :generic_only
+    },
+    "America/Panama" => %{
+      from: ~U[1908-04-22 05:19:36Z],
+      name: "Panama Time",
+      policy: :generic_only
+    },
+    "America/Barbados" => %{
+      from: ~U[1980-09-25 05:00:00Z],
+      name: "Atlantic Time (Caribbean)",
+      policy: :generic_only
+    },
+    "America/Martinique" => %{
+      from: ~U[1980-09-28 03:00:00Z],
+      name: "Atlantic Time (Caribbean)",
+      policy: :generic_only
+    },
+    "America/Puerto_Rico" => %{
+      from: ~U[1945-09-30 05:00:00Z],
+      name: "Atlantic Time (Caribbean)",
+      policy: :generic_only
+    },
+    "America/Santo_Domingo" => %{
+      from: ~U[2000-12-03 06:00:00Z],
+      name: "Atlantic Time (Caribbean)",
+      policy: :generic_only
+    },
+    # Australian Eastern and Central Time
+    "Australia/Brisbane" => %{
+      from: ~U[1992-02-29 16:00:00Z],
+      name: "Australian Eastern Time (Queensland)",
+      policy: :generic_only
+    },
+    "Australia/Lindeman" => %{
+      from: ~U[1994-03-05 16:00:00Z],
+      name: "Australian Eastern Time (Queensland)",
+      policy: :generic_only
+    },
+    "Australia/Darwin" => %{
+      from: ~U[1944-03-25 16:30:00Z],
+      name: "Australian Central Time (Northern Territory)",
+      policy: :generic_only
+    },
+    # These zones use the same offsets as Athens, but switch at different instants.
+    "Africa/Cairo" => %{from: ~U[2023-04-27 22:00:00Z], name: "Egypt Time", policy: :generic_only},
+    "Asia/Beirut" => %{
+      from: ~U[1999-03-27 22:00:00Z],
+      name: "Lebanon Time",
+      policy: :generic_only
+    },
+    "Asia/Gaza" => %{
+      from: ~U[2026-03-28 00:00:00Z],
+      name: "Palestine Time",
+      policy: :generic_only
+    },
+    "Asia/Hebron" => %{
+      from: ~U[2026-03-28 00:00:00Z],
+      name: "Palestine Time",
+      policy: :generic_only
+    },
+    # Other regional labels and abbreviations
+    "Africa/Algiers" => %{
+      from: ~U[1981-05-01 00:00:00Z],
+      name: "Algeria Time",
+      policy: :both_names
+    },
+    "Antarctica/Troll" => %{
+      from: ~U[2005-02-12 00:00:00Z],
+      name: "Troll Station Time",
+      policy: :both_names
+    },
+    "Africa/Tunis" => %{from: ~U[2008-10-26 01:00:00Z], name: "Tunisia Time", policy: :both_names},
+    "Africa/Tripoli" => %{from: ~U[2013-10-25 00:00:00Z], name: "Libya Time", policy: :both_names},
+    "Europe/Kaliningrad" => %{
+      from: ~U[2014-10-25 23:00:00Z],
+      name: "Kaliningrad Time",
+      policy: :both_names
+    },
+    "America/Punta_Arenas" => %{
+      from: ~U[2016-12-04 03:00:00Z],
+      name: "Magallanes Time",
+      policy: :fixed,
+      abbreviation: "UTC−3",
+      fixed_offset: -10_800
+    },
+    "America/Santiago" => %{
+      from: ~U[2016-12-04 03:00:00Z],
+      name: "Chile Time",
+      policy: :seasonal,
+      standard: "CLT",
+      daylight: "CLST"
+    },
+    "America/Coyhaique" => %{
+      from: ~U[2025-03-20 03:00:00Z],
+      name: "Aysén Time",
+      policy: :fixed,
+      abbreviation: "UTC−3",
+      fixed_offset: -10_800
+    },
+    "Africa/Casablanca" => %{
+      from: ~U[2026-09-20 01:00:00Z],
+      name: "Morocco Time",
+      policy: :fixed,
+      abbreviation: "GMT",
+      fixed_offset: 0,
+      fallback: :both_names
+    },
+    "Africa/El_Aaiun" => %{
+      from: ~U[2026-09-20 01:00:00Z],
+      name: "Western Sahara Time",
+      policy: :fixed,
+      abbreviation: "GMT",
+      fixed_offset: 0,
+      fallback: :both_names
+    },
+    "America/Vancouver" => %{
+      from: ~U[2026-11-01 09:00:00Z],
+      name: "Pacific Time (British Columbia)",
+      policy: :fixed,
+      abbreviation: "PCT",
+      fixed_offset: -25_200
+    },
+    "America/Los_Angeles" => %{
+      from: ~U[2026-11-01 09:00:00Z],
+      name: "Pacific Time (US)",
+      policy: :generic_only
+    },
+    "America/Edmonton" => %{
+      from: ~U[2026-11-01 08:00:00Z],
+      name: "Alberta Time",
+      policy: :fixed,
+      abbreviation: "ABT",
+      fixed_offset: -21_600
+    },
+    "America/Inuvik" => %{
+      from: ~U[2026-11-01 08:00:00Z],
+      name: "Northwest Territories Time",
+      policy: :fixed,
+      abbreviation: "NTT",
+      fixed_offset: -21_600
+    },
+    "America/Winnipeg" => %{
+      from: ~U[2026-11-01 07:00:00Z],
+      name: "Manitoba Standard Time",
+      policy: :fixed,
+      abbreviation: "MBT",
+      fixed_offset: -18_000
+    }
+  }
+
+  # CLDR can merge regions before the application's IANA snapshot does.
+  @clock_peers %{
+    "Europe/Chisinau" => %{
+      from: ~U[2022-03-27 00:00:00Z],
+      peer: "Europe/Athens",
+      name: "Moldova Time",
+      policy: :city
+    },
+    "America/Chihuahua" => %{
+      from: ~U[2022-10-30 08:00:00Z],
+      peer: "America/Mexico_City",
+      name: "Chihuahua Time",
+      policy: :city
+    },
+    "America/Ojinaga" => %{
+      from: ~U[2022-10-30 08:00:00Z],
+      peer: "America/Chicago",
+      name: "Ojinaga Time",
+      policy: :city
+    },
+    "America/Mazatlan" => %{
+      from: ~U[2022-10-30 08:00:00Z],
+      peer: "America/Hermosillo",
+      name: "Mazatlán Time",
+      policy: :city
+    },
+    "Antarctica/Casey" => %{
+      from: ~U[2023-03-08 16:00:00Z],
+      peer: "Australia/Perth",
+      name: "Casey Time",
+      policy: :city
+    },
+    "Asia/Almaty" => %{
+      from: ~U[2024-02-29 18:00:00Z],
+      peer: "Asia/Aqtobe",
+      name: "East Kazakhstan Time",
+      policy: :city
+    },
+    "Asia/Qostanay" => %{
+      from: ~U[2024-02-29 18:00:00Z],
+      peer: "Asia/Aqtobe",
+      name: "East Kazakhstan Time",
+      policy: :city
+    },
+    "America/Scoresbysund" => %{
+      from: ~U[2024-03-31 01:00:00Z],
+      peer: "America/Nuuk",
+      name: "East Greenland Time",
+      policy: :city
+    }
+  }
+
+  def rule_id(zone) do
+    if Map.has_key?(@display_names, zone.name), do: zone.name, else: zone.canonical_name
+  end
+
+  def resolve(id, datetime, until, offset) do
+    alternate_rule(id, datetime) || regional_rule(id, datetime, until, offset)
+  end
+
+  def apply_rule(zone, %{policy: :generic_only}, name) do
+    %{zone | generic_long_name: name}
+  end
+
+  def apply_rule(zone, %{policy: policy}, name) when policy in [:both_names, :city] do
+    %{zone | generic_long_name: name, long_name: name}
+  end
+
+  def apply_rule(zone, %{policy: :seasonal} = rule, name) do
+    abbreviation = if zone.dst, do: rule.daylight, else: rule.standard
+    %{zone | generic_long_name: name, abbreviation: abbreviation}
+  end
+
+  def apply_rule(zone, %{policy: :fixed} = rule, name) do
+    %{zone | generic_long_name: name, long_name: name, abbreviation: rule.abbreviation}
+  end
+
+  defp regional_rule(id, datetime, until, offset) do
+    if rule = @display_names[id] do
+      if DateTime.compare(datetime, rule.from) != :lt, do: match_clock(rule, until, offset)
+    end
+  end
+
+  # A seasonal clock can match the fixed offset for only part of the year.
+  defp match_clock(%{policy: :fixed, fixed_offset: offset} = rule, :max, offset), do: rule
+  defp match_clock(%{policy: :fixed, fallback: policy} = rule, _, _), do: %{rule | policy: policy}
+  defp match_clock(%{policy: :fixed}, _, _), do: nil
+  defp match_clock(rule, _, _), do: rule
+
+  defp alternate_rule(id, datetime) do
+    with %{from: from, peer: peer} = rule <- @clock_peers[id],
+         true <- DateTime.compare(datetime, from) != :lt,
+         {:ok, peer} <- Zonex.canonical_name(peer) do
+      {seconds, _} = DateTime.to_gregorian_seconds(datetime)
+      year = DateTime.from_gregorian_seconds(seconds).year
+      first = :calendar.datetime_to_gregorian_seconds({{year, 1, 1}, {0, 0, 0}})
+      last = :calendar.datetime_to_gregorian_seconds({{year + 1, 1, 1}, {0, 0, 0}})
+      start = max(first, elem(DateTime.to_gregorian_seconds(from), 0))
+      if clocks_differ?(id, peer, start, last), do: rule
+    else
+      _ -> nil
+    end
+  end
+
+  defp clocks_differ?(_, _, :max, _), do: false
+  defp clocks_differ?(_, _, start, last) when start >= last, do: false
+
+  defp clocks_differ?(id, peer, start, last) do
+    [a] = Tzdata.periods_for_time(id, start, :utc)
+    [b] = Tzdata.periods_for_time(peer, start, :utc)
+
+    a.utc_off + a.std_off != b.utc_off + b.std_off or
+      clocks_differ?(id, peer, min(a.until.utc, b.until.utc), last)
+  end
+end

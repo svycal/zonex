@@ -4,6 +4,8 @@ defmodule Zonex do
   """
 
   alias Zonex.Aliases
+  alias Zonex.DisplayNames
+  alias Zonex.ExemplarCities
   alias Zonex.Localization
   alias Zonex.Period
   alias Zonex.Zone
@@ -280,7 +282,7 @@ defmodule Zonex do
       windows_zone: maybe_windows_zone,
       long_name: long_name,
       generic_long_name: generic_long_name,
-      exemplar_city: exemplar_city(name, target, local),
+      exemplar_city: ExemplarCities.resolve(name, target, local),
       abbreviation: if(target == "Etc/GMT", do: "UTC", else: period.zone_abbr),
       aliases: Map.get(aliases, target, []),
       zone: Period.from_tzdata(period),
@@ -294,103 +296,15 @@ defmodule Zonex do
     |> apply_display_names(datetime, opts[:locale])
   end
 
-  # Effective instants are UTC so historical lookups keep their own clock rules.
-  @display_names %{
-    "America/Yellowknife" => {~U[2026-11-01 08:00:00Z], "Northwest Territories Time", "NTT"},
-    "America/Rainy_River" =>
-      {~U[2026-11-01 07:00:00Z], "Central Time (Northwestern Ontario)", "UTC−5"},
-    "America/Atikokan" => {~U[1945-09-30 07:00:00Z], "Eastern Standard Time", nil},
-    "America/Coral_Harbour" => {~U[1945-09-30 06:00:00Z], "Eastern Standard Time", nil},
-    "America/Cayman" => {~U[1912-02-01 05:07:10Z], "Cayman Islands Time", nil},
-    "America/Creston" => {~U[1918-06-02 08:00:00Z], "Mountain Standard Time", nil},
-    "America/Blanc-Sablon" => {~U[1945-09-30 05:00:00Z], "Atlantic Standard Time", nil},
-    # Mountain Time
-    "America/Phoenix" => {~U[1967-10-29 08:00:00Z], "Arizona Time", nil},
-    "America/Dawson_Creek" => {~U[1972-08-30 09:00:00Z], "Mountain Time (Northeastern BC)", nil},
-    "America/Fort_Nelson" => {~U[2015-03-08 10:00:00Z], "Mountain Time (Northeastern BC)", nil},
-    # Central Time. Mexican border zones that still change clocks keep Central Time.
-    "America/Regina" => {~U[1960-04-24 09:00:00Z], "Saskatchewan Time", nil},
-    "America/Swift_Current" => {~U[1972-04-30 09:00:00Z], "Saskatchewan Time", nil},
-    "America/Bahia_Banderas" => {~U[2022-10-30 07:00:00Z], "Central Time (Mexico)", nil},
-    "America/Chihuahua" => {~U[2022-10-30 08:00:00Z], "Central Time (Mexico)", nil},
-    "America/Merida" => {~U[2022-10-30 07:00:00Z], "Central Time (Mexico)", nil},
-    "America/Mexico_City" => {~U[2022-10-30 07:00:00Z], "Central Time (Mexico)", nil},
-    "America/Monterrey" => {~U[2022-10-30 07:00:00Z], "Central Time (Mexico)", nil},
-    "America/Belize" => {~U[1983-02-12 05:00:00Z], "Central America Time", nil},
-    "America/Costa_Rica" => {~U[1992-03-15 05:00:00Z], "Central America Time", nil},
-    "America/El_Salvador" => {~U[1988-09-25 05:00:00Z], "Central America Time", nil},
-    "America/Guatemala" => {~U[2006-10-01 05:00:00Z], "Central America Time", nil},
-    "America/Managua" => {~U[2006-10-01 06:00:00Z], "Central America Time", nil},
-    "America/Tegucigalpa" => {~U[2006-08-07 05:00:00Z], "Central America Time", nil},
-    # Eastern and Atlantic Time
-    "America/Cancun" => {~U[2015-02-01 08:00:00Z], "Eastern Time (Cancún)", nil},
-    "America/Jamaica" => {~U[1983-10-30 06:00:00Z], "Jamaica Time", nil},
-    "America/Panama" => {~U[1908-04-22 05:19:36Z], "Panama Time", nil},
-    "America/Barbados" => {~U[1980-09-25 05:00:00Z], "Atlantic Time (Caribbean)", nil},
-    "America/Martinique" => {~U[1980-09-28 03:00:00Z], "Atlantic Time (Caribbean)", nil},
-    "America/Puerto_Rico" => {~U[1945-09-30 05:00:00Z], "Atlantic Time (Caribbean)", nil},
-    "America/Santo_Domingo" => {~U[2000-12-03 06:00:00Z], "Atlantic Time (Caribbean)", nil},
-    # Australian Eastern and Central Time
-    "Australia/Brisbane" =>
-      {~U[1992-02-29 16:00:00Z], "Australian Eastern Time (Queensland)", nil},
-    "Australia/Lindeman" =>
-      {~U[1994-03-05 16:00:00Z], "Australian Eastern Time (Queensland)", nil},
-    "Australia/Darwin" =>
-      {~U[1944-03-25 16:30:00Z], "Australian Central Time (Northern Territory)", nil},
-    # These zones use the same offsets as Athens, but switch at different instants.
-    "Africa/Cairo" => {~U[2023-04-27 22:00:00Z], "Egypt Time", nil},
-    "Asia/Beirut" => {~U[1999-03-27 22:00:00Z], "Lebanon Time", nil},
-    "Asia/Gaza" => {~U[2026-03-28 00:00:00Z], "Palestine Time", nil},
-    "Asia/Hebron" => {~U[2026-03-28 00:00:00Z], "Palestine Time", nil},
-    # Other regional labels and abbreviations
-    "Africa/Algiers" => {~U[1981-05-01 00:00:00Z], "Algeria Time", :keep},
-    "Antarctica/Troll" => {~U[2005-02-12 00:00:00Z], "Troll Station Time", :keep},
-    "Africa/Tunis" => {~U[2008-10-26 01:00:00Z], "Tunisia Time", :keep},
-    "Africa/Tripoli" => {~U[2013-10-25 00:00:00Z], "Libya Time", :keep},
-    "Europe/Kaliningrad" => {~U[2014-10-25 23:00:00Z], "Kaliningrad Time", :keep},
-    "America/Punta_Arenas" => {~U[2016-12-04 03:00:00Z], "Magallanes Time", "UTC−3"},
-    "America/Santiago" => {~U[2016-12-04 03:00:00Z], "Chile Time", {"CLT", "CLST"}},
-    "America/Coyhaique" => {~U[2025-03-20 03:00:00Z], "Aysén Time", "UTC−3"},
-    "Africa/Casablanca" => {~U[2026-09-20 01:00:00Z], "Morocco Time", "GMT"},
-    "Africa/El_Aaiun" => {~U[2026-09-20 01:00:00Z], "Western Sahara Time", "GMT"},
-    "America/Vancouver" => {~U[2026-11-01 09:00:00Z], "Pacific Time (British Columbia)", "PCT"},
-    "America/Los_Angeles" => {~U[2026-11-01 09:00:00Z], "Pacific Time (US)", nil},
-    "America/Edmonton" => {~U[2026-11-01 08:00:00Z], "Alberta Time", "ABT"},
-    "America/Inuvik" => {~U[2026-11-01 08:00:00Z], "Northwest Territories Time", "NTT"},
-    "America/Winnipeg" => {~U[2026-11-01 07:00:00Z], "Manitoba Standard Time", "MBT"}
-  }
-
-  @fallback_cities %{"Antarctica/Palmer" => "Palmer Land", "Asia/Urumqi" => "Ürümqi"}
-
-  # CLDR can merge regions before the application's IANA snapshot does.
-  @clock_peers %{
-    "Europe/Chisinau" => {~U[2022-03-27 00:00:00Z], "Europe/Athens", "Moldova Time"},
-    "America/Chihuahua" => {~U[2022-10-30 08:00:00Z], "America/Mexico_City", "Chihuahua Time"},
-    "America/Ojinaga" => {~U[2022-10-30 08:00:00Z], "America/Chicago", "Ojinaga Time"},
-    "America/Mazatlan" => {~U[2022-10-30 08:00:00Z], "America/Hermosillo", "Mazatlán Time"},
-    "Antarctica/Casey" => {~U[2023-03-08 16:00:00Z], "Australia/Perth", "Casey Time"},
-    "Asia/Almaty" => {~U[2024-02-29 18:00:00Z], "Asia/Aqtobe", "East Kazakhstan Time"},
-    "Asia/Qostanay" => {~U[2024-02-29 18:00:00Z], "Asia/Aqtobe", "East Kazakhstan Time"},
-    "America/Scoresbysund" => {~U[2024-03-31 01:00:00Z], "America/Nuuk", "East Greenland Time"}
-  }
-
-  @fixed_offsets %{
-    "PCT" => -25_200,
-    "ABT" => -21_600,
-    "NTT" => -21_600,
-    "MBT" => -18_000,
-    "UTC−5" => -18_000,
-    "UTC−3" => -10_800,
-    "GMT" => 0
-  }
-
   defp representative_group("Etc/UTC", _, _), do: {:utc, false}
 
   defp representative_group(id, instant, period) do
     case MetaZones.resolve(MetaZones.rules_for_zone(id), instant) do
       {:ok, meta} ->
-        regional = display_rule(id, instant, period.until.utc, period.utc_off + period.std_off)
-        group = if regional, do: elem(regional, 0), else: meta
+        rule =
+          DisplayNames.resolve(id, instant, period.until.utc, period.utc_off + period.std_off)
+
+        group = if rule, do: rule.name, else: meta
         {group, "001" in MetaZones.territories(id, meta)}
 
       {:error, :meta_zone_not_found} ->
@@ -398,95 +312,37 @@ defmodule Zonex do
     end
   end
 
-  defp display_rule(id, datetime, until, offset) do
-    alternate_rule(id, datetime) || regional_rule(id, datetime, until, offset)
-  end
-
-  defp alternate_rule(id, datetime) do
-    with {from, peer, name} <- @clock_peers[id],
-         true <- DateTime.compare(datetime, from) != :lt,
-         {:ok, peer} <- canonical_name(peer) do
-      {seconds, _} = DateTime.to_gregorian_seconds(datetime)
-      year = DateTime.from_gregorian_seconds(seconds).year
-      first = :calendar.datetime_to_gregorian_seconds({{year, 1, 1}, {0, 0, 0}})
-      last = :calendar.datetime_to_gregorian_seconds({{year + 1, 1, 1}, {0, 0, 0}})
-      start = max(first, elem(DateTime.to_gregorian_seconds(from), 0))
-      if clocks_differ?(id, peer, start, last), do: {name, :city}
-    else
-      _ -> nil
-    end
-  end
-
-  defp clocks_differ?(_, _, :max, _), do: false
-  defp clocks_differ?(_, _, start, last) when start >= last, do: false
-
-  defp clocks_differ?(id, peer, start, last) do
-    [a] = Tzdata.periods_for_time(id, start, :utc)
-    [b] = Tzdata.periods_for_time(peer, start, :utc)
-
-    a.utc_off + a.std_off != b.utc_off + b.std_off or
-      clocks_differ?(id, peer, min(a.until.utc, b.until.utc), last)
-  end
-
-  defp regional_rule(id, datetime, until, offset) do
-    with {from, english, abbreviation} <- @display_names[id],
-         true <- DateTime.compare(datetime, from) != :lt do
-      cond do
-        compatible_clock?(until, offset, abbreviation) -> {english, abbreviation}
-        abbreviation == "GMT" -> {english, :keep}
-        true -> nil
-      end
-    else
-      _ -> nil
-    end
-  end
-
   defp apply_display_names(zone, datetime, %{language: language} = locale) do
-    id = if Map.has_key?(@display_names, zone.name), do: zone.name, else: zone.canonical_name
-    zone = if language == "en", do: fallback_display_name(zone), else: localize(zone, locale)
+    id = DisplayNames.rule_id(zone)
 
-    case display_rule(id, datetime, zone.zone.until, zone.offset) do
+    zone =
+      if language == "en",
+        do: ExemplarCities.fallback_display_name(zone),
+        else: localize(zone, locale)
+
+    case DisplayNames.resolve(id, datetime, zone.zone.until, zone.offset) do
       nil ->
         zone
 
-      {english, :city} when language == "en" ->
-        apply_regional_name(zone, english, :keep)
+      rule when language == "en" ->
+        DisplayNames.apply_rule(zone, rule, rule.name)
 
-      {_, :city} ->
+      %{policy: :city} ->
         formats = Localization.formats(cldr_backend(), locale.cldr_locale_name)
-        Localization.fallback(zone, zone.exemplar_city || default_city(id), formats)
+        Localization.fallback(zone, zone.exemplar_city || ExemplarCities.default(id), formats)
 
-      {english, abbreviation} ->
-        name = if language == "en", do: english, else: localized_name(zone, id, locale)
-        apply_regional_name(zone, name, abbreviation)
+      rule ->
+        DisplayNames.apply_rule(zone, rule, localized_name(zone, id, locale))
     end
   end
 
   defp apply_display_names(zone, _, _), do: zone
 
-  defp apply_regional_name(zone, name, abbreviation) do
-    zone = %{zone | generic_long_name: name}
-
-    case abbreviation do
-      nil -> zone
-      :keep -> %{zone | long_name: name}
-      {standard, daylight} -> %{zone | abbreviation: if(zone.dst, do: daylight, else: standard)}
-      fixed -> %{zone | long_name: name, abbreviation: fixed}
-    end
-  end
-
-  # A seasonal clock can match the fixed offset for only part of the year.
-  defp compatible_clock?(until, offset, abbreviation) when is_binary(abbreviation) do
-    until == :max and offset == Map.fetch!(@fixed_offsets, abbreviation)
-  end
-
-  defp compatible_clock?(_, _, _), do: true
-
   defp localize(%{meta_zone: nil, legacy: false} = zone, locale) do
     city =
       case name_info(Aliases.cldr_name(zone.name), "GMT", locale: locale) do
-        {:ok, info} -> info.exemplar_city || default_city(zone.name)
-        _ -> default_city(zone.name)
+        {:ok, info} -> info.exemplar_city || ExemplarCities.default(zone.name)
+        _ -> ExemplarCities.default(zone.name)
       end
 
     Localization.fallback(
@@ -511,26 +367,6 @@ defmodule Zonex do
     Localization.qualify(zone, id, locale, formats)
   end
 
-  defp fallback_display_name(%{canonical: true, meta_zone: nil, name: id} = zone)
-       when not is_map_key(@fallback_cities, id) do
-    if MetaZones.rules_for_zone(id) == [], do: city_label(zone), else: zone
-  end
-
-  defp fallback_display_name(zone), do: city_label(zone)
-
-  defp city_label(%{name: id, long_name: id, generic_long_name: id} = zone)
-       when is_binary(zone.exemplar_city) do
-    name = zone.exemplar_city <> " Time"
-    %{zone | generic_long_name: name, long_name: name}
-  end
-
-  defp city_label(%{name: id, long_name: id, exemplar_city: city} = zone)
-       when is_binary(city) do
-    %{zone | long_name: city <> " Time"}
-  end
-
-  defp city_label(zone), do: zone
-
   defp build_generic_long_name(_, %{long: %{generic: name}}, _)
        when is_binary(name),
        do: name
@@ -552,37 +388,6 @@ defmodule Zonex do
 
   defp build_long_name(_, _, %{name: name}) when is_binary(name), do: name
   defp build_long_name(name, _, _), do: name
-
-  # CLDR shares a metazone lookup ID across these distinct locations.
-  @distinct_cities ~w(America/Coral_Harbour America/Fort_Wayne America/Rosario
-                      Australia/Canberra Australia/Currie Europe/Uzhgorod Europe/Zaporozhye Pacific/Yap)
-  defp exemplar_city("America/Argentina/ComodRivadavia", _, _), do: "Comodoro Rivadavia"
-
-  defp exemplar_city(name, _, _) when name in @distinct_cities do
-    default_city(name)
-  end
-
-  defp exemplar_city(_, _, %{exemplar_city: city}), do: city
-
-  defp exemplar_city(name, name, nil), do: @fallback_cities[name] || default_city(name)
-
-  defp exemplar_city(name, _, nil) do
-    case String.split(name, "/", parts: 2) do
-      [area, _]
-      when area in ~w(Africa America Antarctica Arctic Asia Atlantic Europe Indian Pacific) ->
-        default_city(name)
-
-      _ ->
-        nil
-    end
-  end
-
-  # CLDR omits city names that can be derived from the last part of the ID.
-  defp default_city("Etc/" <> _), do: nil
-
-  defp default_city(name) do
-    if not legacy?(name), do: name |> Path.basename() |> String.replace("_", " ")
-  end
 
   # Tzdata uses negative DST for a few zones (e.g. Europe/Dublin), where
   # winter is a DST period with a negative offset and summer is standard
@@ -638,7 +443,7 @@ defmodule Zonex do
         territories: MetaZones.territories(zone_name, mzone),
         long: build_name_variants(info.long, dst),
         short: build_name_variants(info.short, dst),
-        exemplar_city: info.exemplar_city || default_city(zone_name)
+        exemplar_city: info.exemplar_city || ExemplarCities.default(zone_name)
       }
     else
       _ -> nil
