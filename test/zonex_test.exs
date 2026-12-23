@@ -304,15 +304,46 @@ defmodule ZonexTest do
       end
     end
 
+    test "every group with multiple canonical locations has a reviewed default" do
+      expected = ~w(
+        Africa/Abidjan Africa/Lagos Africa/Maputo
+        America/Anchorage America/Argentina/Buenos_Aires America/Chicago America/Dawson_Creek
+        America/Denver America/Guatemala America/Halifax America/Los_Angeles America/Manaus
+        America/Mazatlan America/Mexico_City America/New_York America/Nuuk America/Puerto_Rico
+        America/Regina America/Rio_Branco America/Sao_Paulo America/Whitehorse
+        Asia/Almaty Asia/Bangkok Asia/Gaza Asia/Jakarta Asia/Kamchatka Asia/Kolkata
+        Asia/Krasnoyarsk Asia/Magadan Asia/Riyadh Asia/Seoul Asia/Shanghai Asia/Tashkent
+        Asia/Vladivostok Asia/Yakutsk
+        Australia/Adelaide Australia/Brisbane Australia/Perth Australia/Sydney
+        Europe/Athens Europe/Lisbon Europe/Moscow Europe/Paris Europe/Samara
+      )
+
+      for instant <- [~U[2027-01-01 00:00:00Z], ~U[2027-07-01 00:00:00Z]] do
+        defaults =
+          for group <- Zonex.list_groups(instant),
+              Enum.count(group.members, & &1.canonical) > 1,
+              do: group.representative.name
+
+        assert defaults == expected
+      end
+    end
+
     test "the first requested location wins over regional defaults and golden zones" do
       for instant <- [~U[2027-01-01 00:00:00Z], ~U[2027-07-01 00:00:00Z]] do
         defaults = Enum.map(Zonex.list_representative(instant), & &1.name)
         preferred = ~w(Unknown/Zone US/Eastern America/Detroit America/New_York
-                       America/Barbados America/Bahia_Banderas)
+                       America/Barbados America/Bahia_Banderas America/Juneau
+                       America/Belize Atlantic/Canary Europe/Bucharest)
         zones = Zonex.list_representative(instant, preferred: preferred, locale: :fr)
         ids = Enum.map(zones, & &1.name)
-        assert defaults -- ids == ~w(America/Mexico_City America/New_York America/Puerto_Rico)
-        assert ids -- defaults == ~w(America/Bahia_Banderas America/Barbados America/Detroit)
+
+        assert defaults -- ids ==
+                 ~w(America/Anchorage America/Guatemala America/Mexico_City
+                                     America/New_York America/Puerto_Rico Europe/Athens Europe/Lisbon)
+
+        assert ids -- defaults ==
+                 ~w(America/Bahia_Banderas America/Barbados America/Belize
+                                     America/Detroit America/Juneau Atlantic/Canary Europe/Bucharest)
       end
     end
 
@@ -380,7 +411,7 @@ defmodule ZonexTest do
       assert ids == Enum.sort(Enum.uniq(ids))
 
       for id <- ~w(Etc/UTC America/Tijuana America/Vancouver America/Swift_Current
-                   America/Belize America/Phoenix America/Inuvik America/Jamaica America/Panama
+                   America/Guatemala America/Phoenix America/Inuvik America/Jamaica America/Panama
                    America/Punta_Arenas Africa/Tunis Africa/El_Aaiun Europe/Kaliningrad
                    Africa/Cairo Europe/Athens) do
         assert id in ids

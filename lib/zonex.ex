@@ -62,9 +62,9 @@ defmodule Zonex do
     the window, including every transition. Returned zones still describe
     `instant`. Without `:until`, only the offset at `instant` is compared.
   * `:preferred` lists IANA locations in priority order, including geographic
-    aliases. The first match in each group wins. Defaults are canonical:
-    Mexico City for central Mexico, Puerto Rico for the Caribbean, otherwise
-    the CLDR golden zone, then the alphabetically first identifier.
+    aliases. The first match in each group wins. Otherwise Zonex chooses
+    its regional default, then the CLDR golden zone, then the alphabetically
+    first canonical identifier.
   """
   @spec list_representative(DateTime.t(), Keyword.t()) :: [Zone.t()]
   def list_representative(%DateTime{} = instant, opts \\ []) do
@@ -365,8 +365,8 @@ defmodule Zonex do
     ids
     |> Enum.map(fn id ->
       [period] = Tzdata.periods_for_time(id, seconds, :utc)
-      {group, golden} = representative_group(id, instant, period)
-      {{group, period.utc_off + period.std_off}, {id, period, golden}}
+      {group, priority} = representative_group(id, instant, period)
+      {{group, period.utc_off + period.std_off}, {id, period, priority}}
     end)
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
     |> Enum.flat_map(fn {{_, offset}, clocks} -> split_clocks(clocks, offset, finish) end)
@@ -388,12 +388,12 @@ defmodule Zonex do
 
   defp rank_members(clocks, aliases, ranks) do
     clocks
-    |> Enum.flat_map(fn {id, period, golden} ->
+    |> Enum.flat_map(fn {id, period, priority} ->
       places = Enum.filter(Map.get(aliases, id, []), &ExemplarCities.geographic_alias?/1)
-      Enum.map([id | places], &{&1, id, period, golden})
+      Enum.map([id | places], &{&1, id, period, priority})
     end)
-    |> Enum.sort_by(fn {name, id, _, golden} ->
-      {Map.get(ranks, name, map_size(ranks)), name != id, not golden, name}
+    |> Enum.sort_by(fn {name, id, _, priority} ->
+      {Map.get(ranks, name, map_size(ranks)), name != id, priority, name}
     end)
   end
 
@@ -422,7 +422,24 @@ defmodule Zonex do
     if offset == previous, do: rest, else: [{at, offset} | rest]
   end
 
-  defp representative_group("Etc/UTC", _, _), do: {:utc, false}
+  # Regional splits often leave the CLDR golden zone in another group.
+  # Use the metazone only when the location has no regional split.
+  @representatives %{
+    :caribbean => "America/Puerto_Rico",
+    :central_america => "America/Guatemala",
+    :central_mexico => "America/Mexico_City",
+    :northeastern_bc => "America/Dawson_Creek",
+    :palestine => "Asia/Gaza",
+    :queensland => "Australia/Brisbane",
+    :saskatchewan => "America/Regina",
+    "GMT" => "Africa/Abidjan",
+    # Prefer familiar cities over CLDR's Juneau, Bucharest and Canary Islands.
+    "Alaska" => "America/Anchorage",
+    "Europe_Eastern" => "Europe/Athens",
+    "Europe_Western" => "Europe/Lisbon"
+  }
+
+  defp representative_group("Etc/UTC", _, _), do: {:utc, 0}
 
   defp representative_group(id, instant, period) do
     case MetaZones.resolve(MetaZones.rules_for_zone(id), instant) do
@@ -430,16 +447,17 @@ defmodule Zonex do
         rule =
           DisplayNames.resolve(id, instant, period.until.utc, period.utc_off + period.std_off)
 
-        regional_default =
-          {rule[:group], id} in [
-            {:central_mexico, "America/Mexico_City"},
-            {:caribbean, "America/Puerto_Rico"}
-          ]
+        priority =
+          cond do
+            @representatives[rule[:group] || meta] == id -> 0
+            "001" in MetaZones.territories(id, meta) -> 1
+            true -> 2
+          end
 
-        {{meta, rule[:group]}, regional_default or "001" in MetaZones.territories(id, meta)}
+        {{meta, rule[:group]}, priority}
 
       {:error, :meta_zone_not_found} ->
-        {id, false}
+        {id, 0}
     end
   end
 

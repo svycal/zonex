@@ -91,10 +91,10 @@ excluded so a search for “Pacific” won't match every `Pacific/` location.
 If you only need the representatives, `Zonex.list_representative/2` returns
 the same rows in the same order without building the other members' labels.
 Both functions group by CLDR metazone and regional clock rules. The first
-matching `:preferred` ID wins. Defaults are Mexico City for central Mexico,
-Puerto Rico for the Caribbean, then CLDR's reference location (the golden
-zone) or the alphabetically first canonical ID. Locale affects labels and
-search terms only.
+matching `:preferred` ID wins. Otherwise Zonex uses a regional default when
+available, such as Anchorage for Alaska or Lisbon for Western Europe. It
+then falls back to CLDR's reference location (the golden zone), then the
+alphabetically first canonical ID. Locale affects labels and search terms only.
 
 For recurring events, pass `:until` to separate locations whose clocks
 diverge during the booking window. For example, Los Angeles and Vancouver
