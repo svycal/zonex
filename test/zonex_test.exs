@@ -179,6 +179,78 @@ defmodule ZonexTest do
     end
   end
 
+  describe "list_groups/2" do
+    test "saved locations replace the default without losing members or duplicating rows" do
+      for {instant, abbreviation} <- [
+            {~U[2027-01-15 12:00:00Z], "EST"},
+            {~U[2027-07-15 12:00:00Z], "EDT"}
+          ] do
+        groups = Zonex.list_groups(instant)
+        eastern = Enum.find(groups, &(&1.representative.name == "America/New_York"))
+        assert "Detroit" in eastern.search_terms
+        assert "Eastern Time" in eastern.search_terms
+        assert abbreviation in eastern.search_terms
+        assert "Toronto" in eastern.search_terms
+
+        opts = [preferred: ~w(America/Toronto America/New_York Asia/Kuala_Lumpur)]
+        saved = Zonex.list_groups(instant, opts)
+        assert Enum.map(saved, & &1.representative) == Zonex.list_representative(instant, opts)
+        assert length(saved) == length(groups)
+        by_id = Map.new(saved, &{&1.representative.name, &1})
+        refute by_id["America/New_York"]
+        refute by_id["Asia/Singapore"]
+        assert MapSet.new(by_id["America/Toronto"].members) == MapSet.new(eastern.members)
+
+        malaysia = by_id["Asia/Kuala_Lumpur"]
+        assert {:ok, malaysia.representative} == Zonex.get("Asia/Kuala_Lumpur", instant)
+        assert malaysia.representative.generic_long_name == "Malaysia Time"
+        assert malaysia.representative.canonical_name == "Asia/Singapore"
+        assert Zonex.get_canonical!("Asia/Singapore", instant) in malaysia.members
+        assert "Kuala Lumpur" in malaysia.search_terms
+        assert "Malaysia Time" in malaysia.search_terms
+
+        members = Enum.flat_map(saved, & &1.members)
+        ids = Enum.map(members, & &1.name)
+        assert ids == Enum.uniq(ids)
+        refute "US/Eastern" in ids
+
+        assert Enum.sort_by(Enum.filter(members, & &1.canonical), & &1.name) ==
+                 Zonex.list_locations(instant)
+      end
+    end
+
+    test "search terms use localized places and labels without indexing IANA paths" do
+      groups = Zonex.list_groups(~U[2027-01-15 12:00:00Z], locale: :fr)
+      terms = Map.new(groups, &{&1.representative.name, &1.search_terms})
+      assert "Détroit" in terms["America/New_York"]
+      assert "heure de l’Est nord-américain" in terms["America/New_York"]
+      assert "heure de la Malaisie" in terms["Asia/Singapore"]
+      assert "HNPM" in terms["America/Miquelon"]
+
+      for group <- groups do
+        assert hd(group.members) == group.representative
+        assert group.search_terms == Enum.uniq(group.search_terms)
+        refute Enum.any?(group.search_terms, &String.contains?(&1, "/"))
+      end
+    end
+
+    test "a window splits members and their search terms at the exclusive boundary" do
+      start = ~U[2026-07-01 00:00:00Z]
+      split = ~U[2026-11-01 09:00:00Z]
+
+      for {finish, together} <- [{split, true}, {DateTime.add(split, 1, :microsecond), false}] do
+        groups = Zonex.list_groups(start, until: finish)
+
+        assert Enum.map(groups, & &1.representative) ==
+                 Zonex.list_representative(start, until: finish)
+
+        pacific = Enum.find(groups, &(&1.representative.name == "America/Los_Angeles"))
+        assert "Vancouver" in pacific.search_terms == together
+        assert Enum.any?(pacific.members, &(&1.name == "America/Vancouver")) == together
+      end
+    end
+  end
+
   describe "list_representative/2" do
     test "Morocco and Western Sahara stay distinct from Portugal under the active clock rules" do
       for instant <- [
@@ -232,19 +304,16 @@ defmodule ZonexTest do
       end
     end
 
-    test "prefers the first requested location, then golden zones, then the first ID" do
-      instant = ~U[2027-01-01 00:00:00Z]
-      defaults = Enum.map(Zonex.list_representative(instant), & &1.name)
-      assert "America/New_York" in defaults
-      assert "America/Barbados" in defaults
-      refute "America/Detroit" in defaults
-      refute "America/Puerto_Rico" in defaults
-
-      preferred = ~w(Unknown/Zone US/Eastern America/Detroit America/New_York America/Puerto_Rico)
-      zones = Zonex.list_representative(instant, preferred: preferred, locale: :fr)
-      ids = Enum.map(zones, & &1.name)
-      assert defaults -- ids == ~w(America/Barbados America/New_York)
-      assert ids -- defaults == ~w(America/Detroit America/Puerto_Rico)
+    test "the first requested location wins over regional defaults and golden zones" do
+      for instant <- [~U[2027-01-01 00:00:00Z], ~U[2027-07-01 00:00:00Z]] do
+        defaults = Enum.map(Zonex.list_representative(instant), & &1.name)
+        preferred = ~w(Unknown/Zone US/Eastern America/Detroit America/New_York
+                       America/Barbados America/Bahia_Banderas)
+        zones = Zonex.list_representative(instant, preferred: preferred, locale: :fr)
+        ids = Enum.map(zones, & &1.name)
+        assert defaults -- ids == ~w(America/Mexico_City America/New_York America/Puerto_Rico)
+        assert ids -- defaults == ~w(America/Bahia_Banderas America/Barbados America/Detroit)
+      end
     end
 
     test "splits regional groups at the effective instant" do

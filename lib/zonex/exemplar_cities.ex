@@ -23,14 +23,14 @@ defmodule Zonex.ExemplarCities do
   def resolve(name, name, nil), do: @fallbacks[name] || default(name)
 
   def resolve(name, _, nil) do
-    case String.split(name, "/", parts: 2) do
-      [area, _]
-      when area in ~w(Africa America Antarctica Arctic Asia Atlantic Europe Indian Pacific) ->
-        default(name)
+    if geographic_alias?(name), do: default(name)
+  end
 
-      _ ->
-        nil
-    end
+  def geographic_alias?(name) do
+    [area | _] = String.split(name, "/", parts: 2)
+
+    Map.has_key?(@overrides, name) or
+      area in ~w(Africa America Antarctica Arctic Asia Atlantic Europe Indian Pacific)
   end
 
   # CLDR omits city names that can be derived from the last part of the ID.

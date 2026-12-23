@@ -65,30 +65,43 @@ instant and locale to every lookup.
 
 ### Show one location per regional time zone
 
-Use `Zonex.list_representative/2` for a compact list. Changing the locale
-translates the labels without changing the selected IANA identifiers.
+Use `Zonex.list_groups/2` for a searchable picker. Pass a saved location
+first in `:preferred` to replace the default in its group. For example,
+Toronto takes New York's place without adding a second Eastern Time row.
 
 ```elixir
-Zonex.list_representative(DateTime.utc_now(),
-  locale: :en,
-  preferred: ["America/Mexico_City", "America/Puerto_Rico"]
-)
-|> Enum.sort_by(&{&1.offset, &1.name})
-|> Enum.map(&{"(UTC#{&1.formatted_offset}) #{&1.generic_long_name}", &1.name})
+groups = Zonex.list_groups(DateTime.utc_now(), locale: :en, preferred: ["America/Toronto"])
+eastern = Enum.find(groups, &("Detroit" in &1.search_terms))
+eastern.representative.name              # "America/Toronto"
+eastern.representative.generic_long_name # "Eastern Time"
+Enum.any?(eastern.members, &(&1.name == "America/New_York")) # true
 ```
 
-Zonex groups locations by CLDR metazone and regional clock rules. The first
-matching canonical ID in `:preferred` wins within each group. Otherwise,
-Zonex uses CLDR's reference location (the golden zone) or the alphabetically
-first ID. Keep a saved location selectable even if another city represents
-its group.
+Each group starts its `members` list with the `representative`. Members are
+`Zonex.Zone` values, including geographic aliases with their own IDs and
+labels. For example, `Asia/Kuala_Lumpur` belongs to Singapore's group. Pass
+`preferred: ["Asia/Kuala_Lumpur"]` to show Malaysia Time and save
+`representative.name` as `Asia/Kuala_Lumpur`. Its `canonical_name` remains
+`Asia/Singapore` for clock rules.
+
+Match and rank `search_terms` in your application. They include localized
+cities, names and current abbreviations from all members. IANA paths are
+excluded so a search for “Pacific” won't match every `Pacific/` location.
+
+If you only need the representatives, `Zonex.list_representative/2` returns
+the same rows in the same order without building the other members' labels.
+Both functions group by CLDR metazone and regional clock rules. The first
+matching `:preferred` ID wins. Defaults are Mexico City for central Mexico,
+Puerto Rico for the Caribbean, then CLDR's reference location (the golden
+zone) or the alphabetically first canonical ID. Locale affects labels and
+search terms only.
 
 For recurring events, pass `:until` to separate locations whose clocks
 diverge during the booking window. For example, Los Angeles and Vancouver
 both observe UTC−7 in July 2026, but only Los Angeles falls back in November:
 
 ```elixir
-Zonex.list_representative(~U[2026-07-01 00:00:00Z], until: ~U[2027-07-01 00:00:00Z])
+Zonex.list_groups(~U[2026-07-01 00:00:00Z], until: ~U[2027-07-01 00:00:00Z])
 ```
 
 The end must be a later `DateTime` and is exclusive. If the window extends
@@ -140,12 +153,10 @@ groups =
   |> Enum.sort_by(fn {label, _cities} -> label end)
 ```
 
-### Find aliases and restore saved selections
+### Restore saved selections outside the grouped picker
 
-For search, match `name`, `exemplar_city`, `generic_long_name` and `aliases`.
-Replace underscores with spaces when matching so “New York” finds
-`America/New_York`. To offer an alias as a location in its own right, use
-`Zonex.get/3` and keep the returned `name` as the option value.
+For an alias outside the geographic members, such as `Canada/Pacific`, use
+`Zonex.get/3` to keep the requested ID as the option value.
 
 For a canonical-only list, resolve a saved alias without an instant or locale:
 

@@ -49,7 +49,7 @@ defmodule Zonex do
   end
 
   @doc """
-  Lists one canonical location per regional time zone at `instant`, plus UTC.
+  Lists one location per regional time zone at `instant`, plus UTC.
 
   Groups follow CLDR metazones, regional distinctions and UTC offsets. Locations
   without a metazone stand alone. The list excludes legacy identifiers and
@@ -61,33 +61,39 @@ defmodule Zonex do
     locations in a group must have the same total UTC offset throughout
     the window, including every transition. Returned zones still describe
     `instant`. Without `:until`, only the offset at `instant` is compared.
-  * `:preferred` lists canonical IANA identifiers in priority order. The
-    first matching location in each group wins. Otherwise Zonex chooses the
-    CLDR golden zone, then the alphabetically first identifier.
+  * `:preferred` lists IANA locations in priority order, including geographic
+    aliases. The first match in each group wins. Defaults are canonical:
+    Mexico City for central Mexico, Puerto Rico for the Caribbean, otherwise
+    the CLDR golden zone, then the alphabetically first identifier.
   """
   @spec list_representative(DateTime.t(), Keyword.t()) :: [Zone.t()]
   def list_representative(%DateTime{} = instant, opts \\ []) do
-    index = Aliases.index()
-    ids = location_ids(index)
-    finish = window_end(instant, Keyword.fetch(opts, :until), ids)
-    {seconds, _} = DateTime.to_gregorian_seconds(instant)
-    {preferred, opts} = Keyword.pop(opts, :preferred, [])
-    ranks = preferred |> Enum.uniq() |> Enum.with_index() |> Map.new()
-    opts = resolve_locale(opts)
+    map_groups(instant, opts, fn [first | _], build -> build.(first) end)
+  end
 
-    ids
-    |> Enum.map(fn id ->
-      [period] = Tzdata.periods_for_time(id, seconds, :utc)
-      {group, golden} = representative_group(id, instant, period)
-      rank = {Map.get(ranks, id, map_size(ranks)), not golden, id}
-      {rank, {group, period.utc_off + period.std_off}, period}
+  @type group :: %{
+          representative: Zone.t(),
+          members: [Zone.t(), ...],
+          search_terms: [String.t()]
+        }
+
+  @doc """
+  Lists the groups behind `list_representative/2` with the same options and order.
+
+  `:members` starts with the representative and includes geographic aliases
+  under their canonical clock. Each member retains its own `name` and labels
+  as in `get/3`. Pass a saved ID first in `:preferred` to display it in place.
+
+  `:search_terms` contains distinct localized cities, display names and current
+  abbreviations across members, without IANA paths. Callers handle matching
+  and ranking.
+  """
+  @spec list_groups(DateTime.t(), Keyword.t()) :: [group()]
+  def list_groups(%DateTime{} = instant, opts \\ []) do
+    map_groups(instant, opts, fn candidates, build ->
+      members = Enum.map(candidates, build)
+      %{representative: hd(members), members: members, search_terms: search_terms(members)}
     end)
-    |> Enum.sort()
-    |> representatives(finish)
-    |> Enum.map(fn {{_, _, id}, _, period} ->
-      build_zone(id, id, instant, period, index.aliases, opts)
-    end)
-    |> Enum.sort_by(& &1.name)
   end
 
   @doc """
@@ -343,19 +349,68 @@ defmodule Zonex do
     end
   end
 
-  defp representatives(ranked, nil), do: Enum.uniq_by(ranked, &elem(&1, 1))
+  defp map_groups(instant, opts, render) do
+    index = Aliases.index()
+    ids = location_ids(index)
+    finish = window_end(instant, Keyword.fetch(opts, :until), ids)
+    {seconds, _} = DateTime.to_gregorian_seconds(instant)
+    {preferred, opts} = Keyword.pop(opts, :preferred, [])
+    ranks = preferred |> Enum.uniq() |> Enum.with_index() |> Map.new()
+    opts = resolve_locale(opts)
 
-  defp representatives(ranked, finish) do
-    ranked
-    |> Enum.group_by(&elem(&1, 1))
-    |> Enum.flat_map(fn
-      {_, [only]} -> [only]
-      {_, candidates} -> Enum.uniq_by(candidates, &offset_changes(&1, finish))
+    build = fn {name, target, period, _} ->
+      build_zone(name, target, instant, period, index.aliases, opts)
+    end
+
+    ids
+    |> Enum.map(fn id ->
+      [period] = Tzdata.periods_for_time(id, seconds, :utc)
+      {group, golden} = representative_group(id, instant, period)
+      {{group, period.utc_off + period.std_off}, {id, period, golden}}
+    end)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.flat_map(fn {{_, offset}, clocks} -> split_clocks(clocks, offset, finish) end)
+    |> Enum.map(&rank_members(&1, index.aliases, ranks))
+    |> Enum.sort_by(fn [{name, _, _, _} | _] -> name end)
+    |> Enum.map(&render.(&1, build))
+  end
+
+  defp split_clocks(clocks, _, nil), do: [clocks]
+  defp split_clocks([_] = clocks, _, _), do: [clocks]
+
+  defp split_clocks(clocks, offset, finish) do
+    clocks
+    |> Enum.group_by(fn {id, period, _} ->
+      offset_changes(id, period.until.utc, offset, finish)
+    end)
+    |> Map.values()
+  end
+
+  defp rank_members(clocks, aliases, ranks) do
+    clocks
+    |> Enum.flat_map(fn {id, period, golden} ->
+      places = Enum.filter(Map.get(aliases, id, []), &ExemplarCities.geographic_alias?/1)
+      Enum.map([id | places], &{&1, id, period, golden})
+    end)
+    |> Enum.sort_by(fn {name, id, _, golden} ->
+      {Map.get(ranks, name, map_size(ranks)), name != id, not golden, name}
     end)
   end
 
-  defp offset_changes({{_, _, id}, {_, offset}, period}, finish) do
-    offset_changes(id, period.until.utc, offset, finish)
+  defp search_terms(members) do
+    members
+    |> Enum.flat_map(fn zone ->
+      # A regional override can supersede the metazone's seasonal abbreviation.
+      short =
+        case zone.meta_zone do
+          %{long: %{current: name}, short: %{current: abbr}} when name == zone.long_name -> abbr
+          _ -> nil
+        end
+
+      [zone.exemplar_city, zone.generic_long_name, zone.long_name, zone.abbreviation, short]
+    end)
+    |> Enum.reject(&(is_nil(&1) or String.contains?(&1, "/")))
+    |> Enum.uniq()
   end
 
   defp offset_changes(_, at, _, finish) when at == :max or at >= finish, do: []
@@ -375,7 +430,13 @@ defmodule Zonex do
         rule =
           DisplayNames.resolve(id, instant, period.until.utc, period.utc_off + period.std_off)
 
-        {{meta, rule[:group]}, "001" in MetaZones.territories(id, meta)}
+        regional_default =
+          {rule[:group], id} in [
+            {:central_mexico, "America/Mexico_City"},
+            {:caribbean, "America/Puerto_Rico"}
+          ]
+
+        {{meta, rule[:group]}, regional_default or "001" in MetaZones.territories(id, meta)}
 
       {:error, :meta_zone_not_found} ->
         {id, false}

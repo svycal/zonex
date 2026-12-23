@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `Zonex.list_groups/2` returns each representative with its members and
+  localized search terms. Both picker functions accept geographic aliases
+  in `:preferred` and default to Mexico City and Puerto Rico instead of
+  Bahía de Banderas and Barbados.
 - Distinguish Hawaii Time from Aleutian Time and Samoa Time (Apia) from
   American Samoa Time in English pickers. Use Australian Central Western Time
   for Eucla and Manitoba Time for Winnipeg.
