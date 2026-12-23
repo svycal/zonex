@@ -13,7 +13,7 @@ Instructions for coding agents working in this repo. `CLAUDE.md` is a symlink to
 ## English time zone names
 
 - Give canonical zones different English `generic_long_name` values when their clock schedules differ. Zones with the same schedule may share a name. Compare the starting UTC offset and every offset change at its exact UTC instant. January and July alone miss differences such as Cairo and Athens.
-- Use geographic labels for the divergent schedules. Date each override from the relevant IANA transition so earlier lookups retain their historical names. Preserve localized names, IANA identifiers, aliases, offsets and the underlying CLDR and Timex data.
+- Use geographic labels for the divergent schedules. Date each override from the relevant IANA transition so earlier lookups retain their historical names. Preserve localized names, IANA identifiers, aliases, offsets and the underlying CLDR and Tzdata data.
 - When updating CLDR or Tzdata, run the canonical schedule test in `test/zonex_test.exs` and resolve new collisions in Zonex. Leave picker ordering, filtering and search to callers.
 
 ## Checks

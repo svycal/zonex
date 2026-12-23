@@ -32,7 +32,6 @@ defmodule Zonex.MixProject do
   defp deps do
     [
       {:tzdata, "~> 1.1"},
-      {:timex, "~> 3.7"},
       {:sweet_xml, "~> 0.6"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.0", only: [:dev, :test], runtime: false},

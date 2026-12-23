@@ -2,29 +2,81 @@
 
 ## Unreleased
 
-- Distinguish English `generic_long_name` values for zones with different
-  clock schedules across North America, Central America, the Caribbean,
-  Australia and the Eastern European time group. For example, Phoenix now
-  uses “Arizona Time” while Denver keeps “Mountain Time”. Seasonal names
-  and abbreviations are unchanged by these qualifiers.
-- Use Algeria Time, Tunisia Time, Libya Time, Kaliningrad Time and Troll
-  Station Time in English from the start of each zone's current clock rules.
-  Keep Tzdata's abbreviations, including Troll Station's seasonal +00/+02.
-- Distinguish Magallanes and Aysén from seasonal Chile Time in English.
-  Santiago uses CLT/CLST. Casablanca and El Aaiún use Morocco Time and
-  Western Sahara Time with GMT from September 20, 2026.
-- Resolve renamed IANA zones such as `Asia/Kolkata` and `Europe/Kyiv`
-  through CLDR's aliases for localized names and Windows mappings. Keep
-  the IANA identifiers and offsets. Add English fallback names for Palmer
-  Land and Ürümqi when the locale data has no name.
-- Update metazone and Windows mappings to Unicode CLDR 49. This corrects
-  names in Mexico, Jordan, Syria and Kazakhstan. Update your `ex_cldr`
-  dependency for newer translations, including Kazakhstan and Greenland.
-- Distinguish Vancouver, Edmonton, Inuvik and Winnipeg in English from
-  their first skipped clock change on November 1, 2026. Los Angeles uses
-  “Pacific Time (US)” as its generic name and keeps seasonal PST/PDT.
-- Bundle IANA 2026f for offline use. See the README for how to opt in
-  without waiting for Tzdata's first automatic update.
+### Breaking changes
+
+Zonex no longer depends on Timex. `Zonex.Zone.zone` now holds a
+`Zonex.Period` instead of a `Timex.TimezoneInfo`.
+
+- Use `canonical_name` on the outer zone in place of `full_name`. It preserves
+  IANA identifiers such as `Etc/GMT` and `Etc/GMT+5`, which Timex returned as
+  `Etc/UTC` and `Etc/GMT-5`, respectively.
+- Replace `offset_utc` and `offset_std` with `utc_offset` and `std_offset`.
+  Both are in seconds. The outer `offset` still gives their sum.
+- Read `from` (inclusive) and `until` (exclusive) as UTC `DateTime` values
+  instead of local time tuples. Unbounded periods still use `:min` and `:max`.
+- Use the outer `abbreviation` for display. The period's `abbreviation` comes
+  directly from Tzdata and can differ from the regional label.
+
+If your application relied on Timex to set Elixir's time zone database,
+add this to your application configuration:
+
+```elixir
+config :elixir, :time_zone_database, Tzdata.TimeZoneDatabase
+```
+
+### Added
+
+- `Zonex.list_locations/2` lists all canonical geographic zones plus UTC.
+  Geographic zones now include an `exemplar_city` even when CLDR omits it.
+- `Zonex.canonical_name/1` resolves an IANA identifier or alias without
+  requiring an instant or locale.
+- `Zonex.list_representative/2` returns one canonical location per regional
+  time zone plus UTC. Use `:preferred` to choose locations within groups.
+  Changing the display locale keeps the same identifiers and order.
+- `Zonex.get/2` and `Zonex.get/3` preserve the requested alias in `name`
+  and use local display names when available, falling back to the canonical
+  zone. `canonical_name` identifies the source of the clock rules.
+  `get_canonical` and `list_canonical` still return canonical zones.
+- The optional `Zonex.Localization` CLDR provider adds localized territory
+  names and formatting patterns. Existing backends can distinguish schedules
+  in translated names using cities without adding the provider.
+- Zonex bundles IANA 2026f for [offline use](README.md#using-the-bundled-iana-database).
+  The snapshot is opt-in. By default, Zonex uses your active Tzdata release.
+
+### Changed
+
+- `generic_long_name` distinguishes zones with different clock schedules
+  across the Americas, Australia and the Eastern European time group. For
+  example, Phoenix uses “Arizona Time” while Denver keeps “Mountain Time”.
+  Regional abbreviations apply across locales.
+- Starting November 1, 2026, Los Angeles uses “Pacific Time (US)” and keeps
+  seasonal PST/PDT. Four Canadian zones that skipped the fall clock change
+  use these year-round English names and abbreviations:
+  - Vancouver: Pacific Time (British Columbia), PCT
+  - Edmonton: Alberta Time, ABT
+  - Inuvik: Northwest Territories Time, NTT
+  - Winnipeg: Manitoba Standard Time, MBT
+- Fixed regional abbreviations apply only when the active Tzdata
+  rules match the permanent offset. For example, Winnipeg keeps seasonal
+  CST/CDT with 2026d and uses MBT with 2026f.
+- Magallanes and Aysén use distinct names and the abbreviation UTC−3.
+  Santiago uses CLT/CLST. From September 20, 2026, Casablanca and El Aaiún
+  use Morocco Time and Western Sahara Time, respectively. They display GMT
+  under permanent GMT rules and keep Tzdata's abbreviations under seasonal rules.
+- English labels now include Algeria Time, Tunisia Time, Libya Time,
+  Kaliningrad Time and Troll Station Time. These zones keep Tzdata's
+  abbreviations, including Troll Station's seasonal +00/+02.
+- Zonex resolves CLDR aliases for renamed IANA zones such as `Asia/Kolkata`
+  and `Europe/Kyiv` to find localized names, territories and Windows mappings.
+  English fallback names cover Palmer Land and Ürümqi.
+- Unicode CLDR 49 metazone and Windows mappings correct names in Mexico,
+  Jordan, Syria and Kazakhstan. Update `ex_cldr` for newer translations,
+  including those for Kazakhstan and Greenland.
+
+### Performance
+
+- Zone lookups and lists now index identifiers once per Tzdata release and
+  reuse the clock lookup to determine daylight saving time.
 
 ## 0.8.0
 

@@ -10,22 +10,27 @@ defmodule Zonex.MetaZones do
   @type meta_zone_name :: String.t()
   @type territory :: String.t()
 
+  @fallback_metazones %{
+    "Etc/UTC" => "GMT",
+    "CST6CDT" => "America_Central",
+    "EST5EDT" => "America_Eastern",
+    "MST7MDT" => "America_Mountain",
+    "PST8PDT" => "America_Pacific"
+  }
+
   @doc """
   Lists the rules for a given time zone.
   """
   @spec rules_for_zone(zone_name :: Calendar.time_zone()) :: [Rule.t()]
-  def rules_for_zone("Etc/UTC") do
-    [
-      %Rule{
-        from: beginning_of_time(),
-        to: end_of_time(),
-        mzone: "GMT"
-      }
-    ]
+  def rules_for_zone(zone_name) do
+    rules()[Zonex.Aliases.cldr_name(zone_name)] || fallback_rules(zone_name)
   end
 
-  def rules_for_zone(zone_name) do
-    rules()[Zonex.Aliases.cldr_name(zone_name)] || []
+  defp fallback_rules(zone_name) do
+    case @fallback_metazones[zone_name] do
+      nil -> []
+      name -> [%Rule{from: beginning_of_time(), to: end_of_time(), mzone: name}]
+    end
   end
 
   @doc """

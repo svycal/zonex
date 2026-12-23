@@ -27,11 +27,16 @@ defmodule MyApp.Cldr do
   use Cldr,
     providers: [
       Cldr.TimeZoneName,
+      Zonex.Localization,
       # ...
     ],
     # ...
 end
 ```
+
+`Zonex.Localization` compiles region names and formatting patterns for your
+configured locales. Without it, Zonex uses city names to distinguish clock
+schedules in languages other than English.
 
 Then, let Zonex know what CLDR backend module to use in your application config:
 
@@ -41,73 +46,109 @@ Then, let Zonex know what CLDR backend module to use in your application config:
 config :zonex, cldr_backend: MyApp.Cldr
 ```
 
-## Choosing a display name
+## Looking up a time zone
 
-Use `generic_long_name` for a year-round label and `long_name` and
-`abbreviation` for the requested instant. In English, Zonex distinguishes
-zones with different clock schedules, even if their winter and summer offsets
-match. For example, Cairo uses “Egypt Time” and Athens uses “Eastern European
-Time” because they change clocks on different dates.
+Use `Zonex.get(name, instant, locale: :en)` to preserve the requested IANA
+`name` and show local names when available. `canonical_name` identifies the
+zone that supplies the clock rules. Use `Zonex.get_canonical/2` to resolve
+an alias to that zone or `Zonex.list_canonical/1` to list zones without aliases.
 
-Locations that follow the same schedule can share a label. Store the IANA
-`name` for scheduling: rules can change and a display name is not a unique ID.
-The original CLDR label is available in `meta_zone.long.generic` when present.
+Store the IANA `name` rather than a display label. Use `generic_long_name`
+for a year-round label and `long_name` and `abbreviation` for the requested
+instant. Pass `:locale` to override the current CLDR locale.
 
-## Canadian time changes in 2026
+## Building a time zone selector
 
-Starting at 2 a.m. local time on
-November 1, 2026, when these regions skipped the usual clock change, English
-lookups and lists use the following labels:
+For a meeting, use its start time so the offsets reflect the date of the
+event. For an account preference, use the current time. Pass the same
+instant and locale to every lookup.
 
-| IANA zone | Generic name | Abbreviation |
-| --- | --- | --- |
-| [America/Vancouver](https://www2.gov.bc.ca/gov/content/governments/celebrating-british-columbia/daylight-saving-time) | Pacific Time (British Columbia) | PCT |
-| America/Los_Angeles | Pacific Time (US) | PST or PDT |
-| [America/Edmonton](https://www.alberta.ca/albertas-new-time-system-abt) | Alberta Time | ABT |
-| [America/Inuvik](https://www.gov.nt.ca/en/newsroom/northwest-territories-ends-seasonal-time-change) | Northwest Territories Time | NTT |
-| [America/Winnipeg](https://www.gov.mb.ca/timechange/) | Manitoba Standard Time | MBT |
+### Show one location per regional time zone
 
-The Canadian long names match their generic names. Los Angeles keeps
-“Pacific Standard Time” and “Pacific Daylight Time”. Other languages still
-use CLDR. The nested `meta_zone` and `zone` fields retain the original CLDR
-and Timex data, so their names and abbreviations can differ from the display
-fields. Tzdata still determines UTC offsets and DST.
+Use `Zonex.list_representative/2` for a compact list. Changing the locale
+translates the labels without changing the selected IANA identifiers.
 
-## Chile, Morocco and Western Sahara
+```elixir
+Zonex.list_representative(DateTime.utc_now(),
+  locale: :en,
+  preferred: ["America/Mexico_City", "America/Puerto_Rico"]
+)
+|> Enum.sort_by(&{&1.offset, &1.name})
+|> Enum.map(&{"(UTC#{&1.formatted_offset}) #{&1.generic_long_name}", &1.name})
+```
 
-English display names distinguish the following fixed-offset regions from
-Santiago and Lisbon. Earlier instants keep their historical names.
+Zonex groups locations by CLDR metazone and regional clock rules. The first
+matching canonical ID in `:preferred` wins within each group. Otherwise,
+Zonex uses CLDR's reference location (the golden zone) or the alphabetically
+first ID. Keep a saved location selectable even if another city represents
+its group.
 
-| IANA zone | Display name | Abbreviation | From (UTC) |
-| --- | --- | --- | --- |
-| America/Punta_Arenas | Magallanes Time | UTC−3 | 2016-12-04 03:00 |
-| America/Coyhaique | Aysén Time | UTC−3 | 2025-03-20 03:00 |
-| Africa/Casablanca | Morocco Time | GMT | 2026-09-20 01:00 |
-| Africa/El_Aaiun | Western Sahara Time | GMT | 2026-09-20 01:00 |
+### List locations by UTC offset
 
-Since the Magallanes split, `America/Santiago` displays Chile Standard Time
-(CLT) or Chile Summer Time (CLST). [Chile’s decree](https://www.bcn.cl/leychile/Navegar?idNorma=1225724)
-confirms the two fixed-offset regions. [Morocco’s announcement](https://www.cg.gov.ma/fr/node/13036)
-sets the return to GMT at 2 a.m. local time.
+This example builds `{label, value}` pairs for a select input. It keeps UTC
+but hides other `Etc/` zones and legacy identifiers. Sort by `offset` (seconds)
+and use `formatted_offset` for display.
 
-## Regional names for zones with different clock rules
+```elixir
+instant = DateTime.utc_now()
+locale = :en
 
-These English display labels distinguish fixed offsets from European seasonal
-time and Troll Station's two-hour clock change from year-round GMT. The dates
-mark the start of the current rules in IANA 2026f. Abbreviations come from Tzdata.
+zones =
+  Zonex.list_locations(instant, locale: locale)
+  |> Enum.sort_by(&{&1.offset, &1.generic_long_name, &1.exemplar_city})
 
-| IANA zone | Display name | Abbreviation | From (UTC) |
-| --- | --- | --- | --- |
-| Africa/Algiers | Algeria Time | CET | 1981-05-01 00:00 |
-| Africa/Tunis | Tunisia Time | CET | 2008-10-26 01:00 |
-| Africa/Tripoli | Libya Time | EET | 2013-10-25 00:00 |
-| Europe/Kaliningrad | Kaliningrad Time | EET | 2014-10-25 23:00 |
-| Antarctica/Troll | Troll Station Time | +00 or +02 | 2005-02-12 00:00 |
+options =
+  Enum.map(zones, fn
+    %{name: "Etc/UTC"} ->
+      {"UTC", "Etc/UTC"}
+
+    zone ->
+      label = "(UTC#{zone.formatted_offset}) #{zone.generic_long_name}: #{zone.exemplar_city}"
+      {label, zone.name}
+  end)
+```
+
+### Group locations by time zone name
+
+Use `generic_long_name` as a group heading and let the user choose a city
+within it. Keep each IANA identifier selectable. Locations that share a
+label or offset today can follow different rules later. For example, Denver
+and Phoenix share an offset in winter but differ in summer.
+
+```elixir
+groups =
+  zones
+  |> Enum.group_by(& &1.generic_long_name, &{&1.exemplar_city || "UTC", &1.name})
+  |> Enum.sort_by(fn {label, _cities} -> label end)
+```
+
+### Find aliases and restore saved selections
+
+For search, match `name`, `exemplar_city`, `generic_long_name` and `aliases`.
+Replace underscores with spaces when matching so “New York” finds
+`America/New_York`. To offer an alias as a location in its own right, use
+`Zonex.get/3` and keep the returned `name` as the option value.
+
+For a canonical-only list, resolve a saved alias without an instant or locale:
+
+```elixir
+saved_name = "Canada/Pacific"
+
+selected =
+  case Zonex.canonical_name(saved_name) do
+    {:ok, name} -> name
+    {:error, :zone_not_found} -> nil
+  end
+```
+
+If a saved zone is valid but your filters hide it, include it as an extra
+option. If the identifier is unknown, ask the user to choose a zone instead
+of silently switching to UTC.
 
 ## Using the bundled IANA database
 
-Zonex includes a 2026f snapshot. If your app already uses current Tzdata
-rules, no configuration change is needed. To use the snapshot offline
+If your app already uses current Tzdata rules, no configuration change
+is needed. To use the bundled snapshot offline
 from the first boot, add this to `config/runtime.exs`:
 
 ```elixir

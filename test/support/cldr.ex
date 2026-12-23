@@ -4,9 +4,10 @@ defmodule Zonex.Cldr do
   """
 
   require Cldr.TimeZoneName
+  require Zonex.Localization
 
   use Cldr,
     default_locale: "en",
-    locales: ["en", "fr"],
-    providers: [Cldr.TimeZoneName]
+    locales: ["en", "fr", "es", "de", "ja", "zh", "ar"],
+    providers: [Cldr.TimeZoneName, Zonex.Localization]
 end
