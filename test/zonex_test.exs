@@ -192,22 +192,13 @@ defmodule ZonexTest do
         assert abbreviation in eastern.search_terms
         assert "Toronto" in eastern.search_terms
 
-        opts = [preferred: ~w(America/Toronto America/New_York Asia/Kuala_Lumpur)]
+        opts = [preferred: ~w(America/Toronto America/New_York)]
         saved = Zonex.list_groups(instant, opts)
         assert Enum.map(saved, & &1.representative) == Zonex.list_representative(instant, opts)
         assert length(saved) == length(groups)
         by_id = Map.new(saved, &{&1.representative.name, &1})
         refute by_id["America/New_York"]
-        refute by_id["Asia/Singapore"]
         assert MapSet.new(by_id["America/Toronto"].members) == MapSet.new(eastern.members)
-
-        malaysia = by_id["Asia/Kuala_Lumpur"]
-        assert {:ok, malaysia.representative} == Zonex.get("Asia/Kuala_Lumpur", instant)
-        assert malaysia.representative.generic_long_name == "Malaysia Time"
-        assert malaysia.representative.canonical_name == "Asia/Singapore"
-        assert Zonex.get_canonical!("Asia/Singapore", instant) in malaysia.members
-        assert "Kuala Lumpur" in malaysia.search_terms
-        assert "Malaysia Time" in malaysia.search_terms
 
         members = Enum.flat_map(saved, & &1.members)
         ids = Enum.map(members, & &1.name)
@@ -219,12 +210,54 @@ defmodule ZonexTest do
       end
     end
 
+    test "a preferred alias replaces its regional representative, not its clock source" do
+      for instant <- [~U[2027-01-01 12:00:00Z], ~U[2027-07-01 12:00:00Z]] do
+        groups = Zonex.list_groups(instant)
+        defaults = Zonex.list_representative(instant)
+        assert Enum.map(groups, & &1.representative) == defaults
+
+        for {id, regional, source} <- [
+              {"America/Yellowknife", "America/Inuvik", "America/Edmonton"},
+              {"Asia/Kuala_Lumpur", "Asia/Kuching", "Asia/Singapore"},
+              {"Pacific/Majuro", "Pacific/Kwajalein", "Pacific/Tarawa"}
+            ] do
+          assert {:ok, place} = Zonex.get(id, instant)
+          assert place.canonical_name == source
+          assert place.zone == Zonex.get_canonical!(source, instant).zone
+          assert [group] = Enum.filter(groups, &(place.exemplar_city in &1.search_terms))
+          assert group.representative.name == regional
+          assert place in group.members
+          assert place.generic_long_name == group.representative.generic_long_name
+
+          saved = Zonex.list_groups(instant, preferred: [id])
+          choices = Zonex.list_representative(instant, preferred: [id])
+          assert Enum.map(saved, & &1.representative) == choices
+          assert defaults -- choices == [group.representative]
+          assert choices -- defaults == [place]
+          assert Enum.count(choices, &(&1.generic_long_name == place.generic_long_name)) == 1
+        end
+      end
+    end
+
+    test "a preferred alias follows its clock through a temporary schedule split" do
+      start = ~U[2006-01-01 00:00:00Z]
+      opts = [preferred: ["America/Ensenada"], until: ~U[2009-07-01 00:00:00Z]]
+      groups = Zonex.list_groups(start, opts)
+      assert Enum.map(groups, & &1.representative) == Zonex.list_representative(start, opts)
+      mexico = Enum.find(groups, &(&1.representative.name == "America/Ensenada"))
+      assert "Tijuana" in mexico.search_terms
+      refute "Los Angeles" in mexico.search_terms
+      assert Enum.any?(groups, &(&1.representative.name == "America/Los_Angeles"))
+    end
+
     test "search terms use localized places and labels without indexing IANA paths" do
       groups = Zonex.list_groups(~U[2027-01-15 12:00:00Z], locale: :fr)
       terms = Map.new(groups, &{&1.representative.name, &1.search_terms})
       assert "Détroit" in terms["America/New_York"]
       assert "heure de l’Est nord-américain" in terms["America/New_York"]
-      assert "heure de la Malaisie" in terms["Asia/Singapore"]
+      assert "heure de la Malaisie" in terms["Asia/Kuching"]
+      assert "Kuala Lumpur" in terms["Asia/Kuching"]
+      refute "Kuala Lumpur" in terms["Asia/Singapore"]
       assert "HNPM" in terms["America/Miquelon"]
 
       for group <- groups do

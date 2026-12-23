@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Group Yellowknife with Inuvik, Kuala Lumpur with Kuching and Majuro with
+  Kwajalein when their clocks agree. Searching or preferring these aliases
+  now targets the regional choice without hiding Alberta, Singapore or the
+  Gilbert Islands.
+
 ## 0.11.0
 
 - `Zonex.list_groups/2` returns each representative with its members and

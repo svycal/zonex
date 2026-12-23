@@ -28,17 +28,51 @@ defmodule Zonex.Representatives do
     {seconds, _} = DateTime.to_gregorian_seconds(instant)
     ranks = opts |> Keyword.get(:preferred, []) |> Enum.uniq() |> Enum.with_index() |> Map.new()
 
-    ids
-    |> Enum.map(fn id ->
-      [period] = Tzdata.periods_for_time(id, seconds, :utc)
-      {group, priority} = representative_group(id, instant, period)
-      {{group, period.utc_off + period.std_off}, {id, period, priority}}
-    end)
-    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-    |> Enum.flat_map(fn {{_, offset}, clocks} -> split_clocks(clocks, offset, finish) end)
-    |> Enum.map(&rank_members(&1, aliases, ranks))
+    clocks =
+      for id <- ids do
+        [period] = Tzdata.periods_for_time(id, seconds, :utc)
+        offset = period.utc_off + period.std_off
+        changes = if finish, do: offset_changes(id, period.until.utc, offset, finish)
+        {group, priority} = representative_group(id, instant, period)
+        {{group, offset, changes}, {id, id, period, priority}}
+      end
+
+    clocks
+    |> group_members(aliases, instant)
+    |> Map.values()
+    |> Enum.map(&rank_members(&1, ranks))
     |> Enum.sort_by(fn [{name, _, _} | _] -> name end)
   end
+
+  defp group_members(clocks, aliases, instant) do
+    canonical = Enum.group_by(clocks, &elem(&1, 0), &elem(&1, 1))
+
+    for {key, {id, _, period, priority}} <- clocks,
+        name <- Map.get(aliases, id, []),
+        ExemplarCities.geographic_alias?(name),
+        reduce: canonical do
+      groups ->
+        local = alias_key(name, id, instant, period, key)
+        destination = if Map.has_key?(canonical, local), do: local, else: key
+        Map.update!(groups, destination, &[{name, id, period, priority} | &1])
+    end
+  end
+
+  # An alias can have its own CLDR metazone (Kuala Lumpur) or only a
+  # regional rule (Yellowknife). Its schedule always comes from the target.
+  defp alias_key(name, id, instant, period, {group, offset, changes}) do
+    local =
+      case MetaZones.resolve(MetaZones.rules_for_zone(name), instant) do
+        {:ok, meta} -> meta
+        {:error, :meta_zone_not_found} -> default_meta(group)
+      end
+
+    rule = DisplayNames.resolve(DisplayNames.rule_id(name, id), instant, period.until.utc, offset)
+    {{local, rule[:group]}, offset, changes}
+  end
+
+  defp default_meta({meta, _}), do: meta
+  defp default_meta(_), do: nil
 
   defp representative_group("Etc/UTC", _, _), do: {:utc, 0}
 
@@ -62,12 +96,8 @@ defmodule Zonex.Representatives do
     end
   end
 
-  defp rank_members(clocks, aliases, ranks) do
-    clocks
-    |> Enum.flat_map(fn {id, period, priority} ->
-      places = Enum.filter(Map.get(aliases, id, []), &ExemplarCities.geographic_alias?/1)
-      Enum.map([id | places], &{&1, id, period, priority})
-    end)
+  defp rank_members(members, ranks) do
+    members
     |> Enum.sort_by(fn {name, id, _, priority} ->
       {Map.get(ranks, name, map_size(ranks)), name != id, priority, name}
     end)
@@ -112,17 +142,6 @@ defmodule Zonex.Representatives do
         :persistent_term.put(key, {version, limit})
         limit
     end
-  end
-
-  defp split_clocks(clocks, _, nil), do: [clocks]
-  defp split_clocks([_] = clocks, _, _), do: [clocks]
-
-  defp split_clocks(clocks, offset, finish) do
-    clocks
-    |> Enum.group_by(fn {id, period, _} ->
-      offset_changes(id, period.until.utc, offset, finish)
-    end)
-    |> Map.values()
   end
 
   defp offset_changes(_, at, _, finish) when at == :max or at >= finish, do: []

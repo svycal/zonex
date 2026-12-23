@@ -79,10 +79,11 @@ Enum.any?(eastern.members, &(&1.name == "America/New_York")) # true
 
 Each group starts its `members` list with the `representative`. Members are
 `Zonex.Zone` values, including geographic aliases with their own IDs and
-labels. For example, `Asia/Kuala_Lumpur` belongs to Singapore's group. Pass
-`preferred: ["Asia/Kuala_Lumpur"]` to show Malaysia Time and save
-`representative.name` as `Asia/Kuala_Lumpur`. Its `canonical_name` remains
-`Asia/Singapore` for clock rules.
+labels. An alias joins its regional group when its clock matches throughout
+the requested window. Otherwise it stays with its canonical clock. For
+example, `preferred: ["Asia/Kuala_Lumpur"]` replaces Kuching in Malaysia
+Time and leaves Singapore selectable. Save `representative.name` as
+`Asia/Kuala_Lumpur`. Its `canonical_name` remains `Asia/Singapore`.
 
 Match and rank `search_terms` in your application. They include localized
 cities, names and current abbreviations from all members. IANA paths are

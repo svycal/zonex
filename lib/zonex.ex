@@ -81,8 +81,9 @@ defmodule Zonex do
   @doc """
   Lists the groups behind `list_representative/2` with the same options and order.
 
-  `:members` starts with the representative and includes geographic aliases
-  under their canonical clock. Each member retains its own `name` and labels
+  `:members` starts with the representative. Geographic aliases join their
+  regional group when its clock matches, otherwise they stay with their
+  canonical clock. Each member retains its own `name` and labels
   as in `get/3`. Pass a saved ID first in `:preferred` to display it in place.
 
   `:search_terms` contains distinct localized cities, display names and current
@@ -340,7 +341,7 @@ defmodule Zonex do
   end
 
   defp apply_display_names(zone, datetime, %{language: language} = locale) do
-    id = DisplayNames.rule_id(zone)
+    id = DisplayNames.rule_id(zone.name, zone.canonical_name)
 
     zone =
       if language == "en",

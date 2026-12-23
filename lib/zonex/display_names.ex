@@ -431,8 +431,8 @@ defmodule Zonex.DisplayNames do
     }
   }
 
-  def rule_id(zone) do
-    if Map.has_key?(@display_names, zone.name), do: zone.name, else: zone.canonical_name
+  def rule_id(name, target) do
+    if Map.has_key?(@display_names, name), do: name, else: target
   end
 
   def resolve(id, datetime, until, offset) do
