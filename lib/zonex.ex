@@ -397,6 +397,9 @@ defmodule Zonex do
       rule when language == "en" ->
         DisplayNames.apply_rule(zone, rule, rule.name)
 
+      %{english_only: true} ->
+        zone
+
       %{policy: :city} ->
         formats = Localization.formats(cldr_backend(), locale.cldr_locale_name)
         Localization.fallback(zone, zone.exemplar_city || ExemplarCities.default(id), formats)

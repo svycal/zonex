@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Distinguish Hawaii Time from Aleutian Time and Samoa Time (Apia) from
+  American Samoa Time in English pickers. Use Australian Central Western Time
+  for Eucla and Manitoba Time for Winnipeg.
+
 ## 0.10.0
 
 - Pass `:until` to `Zonex.list_representative/2` to keep locations separate

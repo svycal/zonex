@@ -602,6 +602,28 @@ defmodule ZonexTest do
     end
   end
 
+  test "English picker names match direct lookups in winter and summer" do
+    for {instant, adak_offset} <- [
+          {~U[2027-01-15 00:00:00Z], "-10:00"},
+          {~U[2027-07-15 00:00:00Z], "-09:00"}
+        ] do
+      picker = Map.new(Zonex.list_representative(instant), &{&1.name, &1})
+
+      for {id, name, offset} <- [
+            {"Pacific/Honolulu", "Hawaii Time", "-10:00"},
+            {"America/Adak", "Aleutian Time", adak_offset},
+            {"Australia/Eucla", "Australian Central Western Time", "+08:45"},
+            {"America/Winnipeg", "Manitoba Time", "-05:00"},
+            {"Pacific/Apia", "Samoa Time (Apia)", "+13:00"},
+            {"Pacific/Pago_Pago", "American Samoa Time", "-11:00"}
+          ] do
+        zone = Zonex.get_canonical!(id, instant)
+        assert {zone.generic_long_name, zone.formatted_offset} == {name, offset}
+        assert picker[id] == zone
+      end
+    end
+  end
+
   test "fixed-offset Chilean and Canadian names take effect in lookups and lists" do
     for {id, from, old, summer, short, label, abbr} <- [
           {"America/Punta_Arenas", ~U[2016-12-04 03:00:00Z], "Chile Time", "Chile Summer Time",
@@ -609,7 +631,7 @@ defmodule ZonexTest do
           {"America/Coyhaique", ~U[2025-03-20 03:00:00Z], "Chile Time", "Chile Summer Time",
            "-03", "Aysén Time", "UTC−3"},
           {"America/Winnipeg", ~U[2026-11-01 07:00:00Z], "Central Time", "Central Daylight Time",
-           "CDT", "Manitoba Standard Time", "MBT"},
+           "CDT", "Manitoba Time", "MBT"},
           {"America/Edmonton", ~U[2026-11-01 08:00:00Z], "Mountain Time",
            "Mountain Daylight Time", "MDT", "Alberta Time", "ABT"},
           {"America/Inuvik", ~U[2026-11-01 08:00:00Z], "Mountain Time", "Mountain Daylight Time",

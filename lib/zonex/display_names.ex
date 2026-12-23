@@ -236,6 +236,30 @@ defmodule Zonex.DisplayNames do
       policy: :generic_only
     },
     # Other regional labels and abbreviations
+    "Pacific/Honolulu" => %{
+      from: ~U[1947-06-08 12:30:00Z],
+      name: "Hawaii Time",
+      policy: :generic_only,
+      english_only: true
+    },
+    "America/Adak" => %{
+      from: ~U[1983-10-30 12:00:00Z],
+      name: "Aleutian Time",
+      policy: :generic_only,
+      english_only: true
+    },
+    "Australia/Eucla" => %{
+      from: ~U[2009-03-28 17:15:00Z],
+      name: "Australian Central Western Time",
+      policy: :generic_only,
+      english_only: true
+    },
+    "Pacific/Apia" => %{
+      from: ~U[2021-04-03 14:00:00Z],
+      name: "Samoa Time (Apia)",
+      policy: :generic_only,
+      english_only: true
+    },
     "Africa/Algiers" => %{
       group: :algeria,
       from: ~U[1981-05-01 00:00:00Z],
@@ -340,7 +364,7 @@ defmodule Zonex.DisplayNames do
     "America/Winnipeg" => %{
       group: :manitoba,
       from: ~U[2026-11-01 07:00:00Z],
-      name: "Manitoba Standard Time",
+      name: "Manitoba Time",
       policy: :fixed,
       abbreviation: "MBT",
       fixed_offset: -18_000
