@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 
 - Pass `:until` to `Zonex.list_representative/2` to keep locations separate
   when their UTC offsets diverge before the end of a scheduling window.
