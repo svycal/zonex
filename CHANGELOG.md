@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
 - `Zonex.list_groups/2` returns each representative with its members and
   localized search terms. Both picker functions accept geographic aliases
