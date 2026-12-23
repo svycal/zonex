@@ -210,24 +210,26 @@ defmodule ZonexTest do
       end
     end
 
-    test "a preferred alias replaces its regional representative, not its clock source" do
+    test "preferring each geographic alias replaces only its regional choice" do
       for instant <- [~U[2027-01-01 12:00:00Z], ~U[2027-07-01 12:00:00Z]] do
         groups = Zonex.list_groups(instant)
         defaults = Zonex.list_representative(instant)
         assert Enum.map(groups, & &1.representative) == defaults
 
-        for {id, regional, source} <- [
-              {"America/Yellowknife", "America/Inuvik", "America/Edmonton"},
-              {"Asia/Kuala_Lumpur", "Asia/Kuching", "Asia/Singapore"},
-              {"Pacific/Majuro", "Pacific/Kwajalein", "Pacific/Tarawa"}
-            ] do
-          assert {:ok, place} = Zonex.get(id, instant)
-          assert place.canonical_name == source
-          assert place.zone == Zonex.get_canonical!(source, instant).zone
-          assert [group] = Enum.filter(groups, &(place.exemplar_city in &1.search_terms))
-          assert group.representative.name == regional
-          assert place in group.members
-          assert place.generic_long_name == group.representative.generic_long_name
+        aliases = geographic_aliases(instant)
+        members = for group <- groups, zone <- group.members, not zone.canonical, do: zone.name
+        assert Enum.sort(members) == Enum.sort(Map.keys(aliases))
+
+        regions = Enum.group_by(Zonex.list_locations(instant), & &1.generic_long_name)
+
+        for {id, place} <- aliases do
+          group = regional_group(groups, place)
+          assert place in group.members, "#{id} missing from #{group.representative.name}"
+          assert Enum.filter(groups, &(place.exemplar_city in &1.search_terms)) == [group]
+
+          # Catch a new regional match even if its city isn't the default representative.
+          peers = Map.get(regions, place.generic_long_name, [])
+          assert peers -- group.members == [], "#{id} has a regional match in another group"
 
           saved = Zonex.list_groups(instant, preferred: [id])
           choices = Zonex.list_representative(instant, preferred: [id])
@@ -235,6 +237,34 @@ defmodule ZonexTest do
           assert defaults -- choices == [group.representative]
           assert choices -- defaults == [place]
           assert Enum.count(choices, &(&1.generic_long_name == place.generic_long_name)) == 1
+
+          selected = Enum.find(saved, &(&1.representative.name == id))
+          assert hd(selected.members) == place
+          assert MapSet.new(selected.members) == MapSet.new(group.members)
+          assert MapSet.new(selected.search_terms) == MapSet.new(group.search_terms)
+        end
+      end
+    end
+
+    test "localized alias searches stay with their region across a full scheduling window" do
+      start = ~U[2027-01-01 12:00:00Z]
+      finish = ~U[2028-01-01 12:00:00Z]
+      {first, _} = DateTime.to_gregorian_seconds(start)
+      {last, _} = DateTime.to_gregorian_seconds(finish)
+      aliases = geographic_aliases(start)
+
+      for locale <- Zonex.Cldr.known_locale_names() do
+        groups = Zonex.list_groups(start, locale: locale, until: finish)
+
+        for {id, place} <- aliases do
+          group = regional_group(groups, place)
+          assert {:ok, local} = Zonex.get(id, start, locale: locale)
+          assert local in group.members
+          assert Enum.filter(groups, &(local.exemplar_city in &1.search_terms)) == [group]
+          assert local.generic_long_name in group.search_terms
+
+          assert clock_schedule(place.canonical_name, first, last) ==
+                   clock_schedule(group.representative.name, first, last)
         end
       end
     end
@@ -1109,6 +1139,32 @@ defmodule ZonexTest do
 
   test "maps the 'UTC' time zone to 'Etc/UTC'" do
     assert Zonex.get_canonical!("UTC", now()).name == "Etc/UTC"
+  end
+
+  # Start from IANA links, not the picker: a missing alias must fail the audit.
+  # Australia also has legacy state and shorthand links without cities.
+  defp geographic_aliases(instant) do
+    for {id, _} <- Tzdata.links(),
+        [area, _] <- [String.split(id, "/", parts: 2)],
+        area in ~w(Africa America Antarctica Arctic Asia Atlantic Australia Europe Indian Pacific),
+        {:ok, place} = Zonex.get(id, instant, locale: :en),
+        area != "Australia" or not is_nil(place.exemplar_city),
+        into: %{},
+        do: {id, place}
+  end
+
+  # These places have a regional choice separate from the source of their clock.
+  # Identify it by a canonical member, independent of labels and default ranking.
+  defp regional_group(groups, place) do
+    anchor =
+      case place.name do
+        "America/Yellowknife" -> "America/Inuvik"
+        "Asia/Kuala_Lumpur" -> "Asia/Kuching"
+        "Pacific/Majuro" -> "Pacific/Kwajalein"
+        _ -> place.canonical_name
+      end
+
+    Enum.find(groups, fn group -> Enum.any?(group.members, &(&1.name == anchor)) end)
   end
 
   defp clock_schedule(id, first, last) do
