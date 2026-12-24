@@ -108,10 +108,10 @@ defmodule Zonex do
   @doc """
   Returns the member identified by an exact term from a group's `:search_terms`.
 
-  A single contributor wins. Multiple IDs resolve to one member only when
-  the term is their shared exemplar city and they use the same canonical
-  clock. Member order honors `:preferred`, then favors a canonical ID.
-  Returns `nil` for shared terms such as PT or an unknown term.
+  Equivalent city IDs and exact regional `generic_long_name` matches use
+  member order, honoring `:preferred` among matching locations. A single
+  contributor also resolves directly. Returns `nil` for unknown terms and
+  broad searches such as PT, PDT or Pacific Time.
   """
   @spec search_target(group(), String.t()) :: Zone.t() | nil
   def search_target(group, term) do
@@ -128,9 +128,20 @@ defmodule Zonex do
            ),
            do: first
 
-      _ ->
-        nil
+      contributors ->
+        unless broad_name?(group.members, term) do
+          Enum.find(contributors, &(&1.generic_long_name == term))
+        end
     end
+  end
+
+  # An unqualified metazone name can also cover a qualified location. Check
+  # all members: a label change may omit that location from seasonal terms.
+  defp broad_name?(members, term) do
+    Enum.any?(members, fn
+      %{meta_zone: %{long: %{generic: ^term}}, generic_long_name: label} -> label != term
+      _ -> false
+    end)
   end
 
   @doc """

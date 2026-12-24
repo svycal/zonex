@@ -101,10 +101,13 @@ member.name # "America/Indiana/Indianapolis"
 ```
 
 Pass the saved ID in `:preferred` when building the groups. If it is
-`America/Indianapolis`, the same search keeps that alias. For shared terms
-like PT or PDT, `search_target/2` returns `nil` so you can keep the group
-representative. Unknown terms also return `nil`, so apply this fallback only
-after matching. `group.search_member_ids[term]` still lists every contributor.
+`America/Indianapolis`, the same search keeps that alias. Exact regional
+names select the first matching member in preference order. For example,
+“Malaysia Time” selects Kuching even with Brunei saved, or Kuala Lumpur
+if you prefer it. Broad terms like PT, PDT and Pacific Time return `nil`
+so you can keep the representative. Unknown terms also return `nil`, so
+apply the fallback only after matching. `group.search_member_ids[term]`
+still lists every contributor.
 
 If you only need the representatives, `Zonex.list_representative/2` returns
 the same rows in the same order without building the other members' labels.

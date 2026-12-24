@@ -256,6 +256,12 @@ defmodule ZonexTest do
       for locale <- Zonex.Cldr.known_locale_names() do
         groups = Zonex.list_groups(start, locale: locale, until: finish)
 
+        for group <- groups do
+          clocks = Enum.uniq_by(group.members, & &1.canonical_name)
+          schedules = Enum.map(clocks, &clock_schedule(&1.canonical_name, first, last))
+          assert length(Enum.uniq(schedules)) == 1, group.representative.name
+        end
+
         for {id, place} <- aliases do
           group = regional_group(groups, place)
           assert {:ok, local} = Zonex.get(id, start, locale: locale)
@@ -264,14 +270,6 @@ defmodule ZonexTest do
           assert local.generic_long_name in group.search_terms
           assert id in group.search_member_ids[local.exemplar_city]
           assert id in group.search_member_ids[local.generic_long_name]
-
-          target = Zonex.search_target(group, local.exemplar_city)
-          assert target.exemplar_city == local.exemplar_city
-          assert target.canonical_name == local.canonical_name
-          assert target in group.members
-
-          assert clock_schedule(place.canonical_name, first, last) ==
-                   clock_schedule(group.representative.name, first, last)
         end
       end
     end
@@ -366,19 +364,62 @@ defmodule ZonexTest do
       end
     end
 
-    test "shared terms remain ambiguous even when different cities use the same clock" do
-      groups = Zonex.list_groups(~U[2027-07-01 12:00:00Z], preferred: ["America/Tijuana"])
+    test "broad Pacific searches keep the representative across the 2026 label change" do
+      for instant <- [
+            ~U[2026-12-01 12:00:00Z],
+            ~U[2027-01-01 12:00:00Z],
+            ~U[2027-07-01 12:00:00Z]
+          ],
+          preferred <- [[], ["America/Tijuana"]] do
+        groups = Zonex.list_groups(instant, preferred: preferred)
+        [group] = Enum.filter(groups, &("Los Angeles" in &1.search_terms))
 
-      for term <- ["PT", "PDT", "Chuuk Time"] do
-        [group] = Enum.filter(groups, &(term in &1.search_terms))
-        assert length(group.search_member_ids[term]) > 1
-        assert Zonex.search_target(group, term) == nil
+        for term <- ["PT", "PDT", "Pacific Time"] do
+          assert term in group.search_terms
+          assert Zonex.search_target(group, term) == nil
+        end
+
+        assert Zonex.search_target(group, "unknown") == nil
+      end
+    end
+
+    test "regional names resolve to a matching member even with an unrelated saved location" do
+      instant = ~U[2027-01-01 12:00:00Z]
+      groups = Zonex.list_groups(instant, preferred: ["Asia/Brunei"])
+
+      for {name, id} <- [
+            {"Pohnpei Time", "Pacific/Pohnpei"},
+            {"Chuuk Time", "Pacific/Chuuk"},
+            {"Malaysia Time", "Asia/Kuching"},
+            {"Yap", "Pacific/Yap"}
+          ] do
+        [group] = Enum.filter(groups, &(name in &1.search_terms))
+        assert Zonex.search_target(group, name).name == id
       end
 
-      [group] = Enum.filter(groups, &("Chuuk" in &1.search_terms))
-      assert Zonex.search_target(group, "Chuuk").name == "Pacific/Chuuk"
-      assert Zonex.search_target(group, "Yap").name == "Pacific/Yap"
-      assert Zonex.search_target(group, "unknown") == nil
+      preferred = ["Asia/Brunei", "Asia/Kuala_Lumpur"]
+      groups = Zonex.list_groups(instant, preferred: preferred)
+      [group] = Enum.filter(groups, &("Malaysia Time" in &1.search_terms))
+      assert group.representative.name == "Asia/Brunei"
+      assert Zonex.search_target(group, "Malaysia Time").name == "Asia/Kuala_Lumpur"
+    end
+
+    for instant <- [~U[2027-01-01 12:00:00Z], ~U[2027-07-01 12:00:00Z]] do
+      test "localized cities and regional names round trip for every preference at #{instant}" do
+        instant = unquote(Macro.escape(instant))
+
+        for locale <- Zonex.Cldr.known_locale_names() do
+          groups = Zonex.list_groups(instant, locale: locale)
+          assert_search_round_trips(groups)
+
+          # Preferences are independent across groups. Exercise one member per group per pass.
+          for ids <- preference_batches(groups) do
+            saved = Zonex.list_groups(instant, locale: locale, preferred: ids)
+            assert ids -- Enum.map(saved, & &1.representative.name) == []
+            assert_search_round_trips(saved)
+          end
+        end
+      end
     end
 
     test "search terms identify selectable members, including shared names and aliases" do
@@ -1267,6 +1308,41 @@ defmodule ZonexTest do
 
   test "maps the 'UTC' time zone to 'Etc/UTC'" do
     assert Zonex.get_canonical!("UTC", now()).name == "Etc/UTC"
+  end
+
+  defp preference_batches(groups) do
+    for group <- groups, {member, index} <- Enum.with_index(group.members), index > 0 do
+      {index, member.name}
+    end
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Map.values()
+  end
+
+  defp assert_search_round_trips(groups) do
+    pairs = Enum.map(groups, &{&1.representative.generic_long_name, &1.representative.offset})
+    assert pairs -- Enum.uniq(pairs) == []
+
+    for group <- groups, member <- group.members do
+      if city = member.exemplar_city do
+        target = Zonex.search_target(group, city)
+        assert target.exemplar_city == city
+        assert target.canonical_name == member.canonical_name
+        assert target.name in group.search_member_ids[city]
+        assert member != group.representative or target == member
+      end
+
+      term = member.generic_long_name
+      target = Zonex.search_target(group, term) || group.representative
+
+      # Tijuana and its aliases display the broad Pacific label shared with Los Angeles.
+      if member.canonical_name == "America/Tijuana" and term == member.meta_zone.long.generic do
+        assert target == group.representative
+      else
+        assert target.generic_long_name == term, "#{member.name}: #{term} selected #{target.name}"
+        assert target.name in group.search_member_ids[term]
+        assert member != group.representative or target == member
+      end
+    end
   end
 
   # Start from IANA links, not the picker: a missing alias must fail the audit.

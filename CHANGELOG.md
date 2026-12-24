@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-- `Zonex.search_target/2` resolves exact city terms such as Indianapolis,
-  Louisville and Kyiv even when several IDs describe the same place. It
-  respects preferred aliases and leaves shared searches such as PT ambiguous.
+- `Zonex.search_target/2` resolves exact cities such as Indianapolis,
+  Louisville and Kyiv and regional names such as Pohnpei Time and Chuuk
+  Time. It honors matching preferred IDs and leaves broad searches such
+  as PT, PDT and Pacific Time to the group representative.
 
 ## 0.12.0
 
