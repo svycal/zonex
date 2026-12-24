@@ -91,7 +91,7 @@ defmodule Zonex do
   `:search_terms` contains distinct localized cities, names and abbreviations,
   including both seasons for seasonal clocks in the instant's UTC year.
   `:search_member_ids` maps each exact term to the contributing members' `name`
-  values in member order. Use those IDs to select from `:members`. Callers
+  values in member order. Use `search_target/2` to resolve a single location. Callers
   handle matching and ranking. IANA paths are not search terms.
   """
   @spec list_groups(DateTime.t(), Keyword.t()) :: [group()]
@@ -103,6 +103,34 @@ defmodule Zonex do
       members = Enum.map(candidates, build)
       Search.group(members, year, opts[:locale])
     end)
+  end
+
+  @doc """
+  Returns the member identified by an exact term from a group's `:search_terms`.
+
+  A single contributor wins. Multiple IDs resolve to one member only when
+  the term is their shared exemplar city and they use the same canonical
+  clock. Member order honors `:preferred`, then favors a canonical ID.
+  Returns `nil` for shared terms such as PT or an unknown term.
+  """
+  @spec search_target(group(), String.t()) :: Zone.t() | nil
+  def search_target(group, term) do
+    ids = Map.get(group.search_member_ids, term, [])
+
+    case Enum.filter(group.members, &(&1.name in ids)) do
+      [member] ->
+        member
+
+      [%{exemplar_city: ^term} = first | rest] ->
+        if Enum.all?(
+             rest,
+             &(&1.exemplar_city == term and &1.canonical_name == first.canonical_name)
+           ),
+           do: first
+
+      _ ->
+        nil
+    end
   end
 
   @doc """

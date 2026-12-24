@@ -265,6 +265,11 @@ defmodule ZonexTest do
           assert id in group.search_member_ids[local.exemplar_city]
           assert id in group.search_member_ids[local.generic_long_name]
 
+          target = Zonex.search_target(group, local.exemplar_city)
+          assert target.exemplar_city == local.exemplar_city
+          assert target.canonical_name == local.canonical_name
+          assert target in group.members
+
           assert clock_schedule(place.canonical_name, first, last) ==
                    clock_schedule(group.representative.name, first, last)
         end
@@ -337,6 +342,45 @@ defmodule ZonexTest do
       end
     end
 
+    test "exact cities prefer their own canonical ID unless a matching alias is preferred" do
+      for instant <- [~U[2027-01-01 12:00:00Z], ~U[2027-07-01 12:00:00Z]] do
+        defaults = Zonex.list_groups(instant)
+        toronto = Zonex.list_groups(instant, preferred: ["America/Toronto"])
+
+        for {city, canonical, saved} <- [
+              {"Indianapolis", "America/Indiana/Indianapolis", "America/Indianapolis"},
+              {"Louisville", "America/Kentucky/Louisville", "America/Louisville"},
+              {"Kyiv", "Europe/Kyiv", "Europe/Kiev"}
+            ] do
+          for groups <- [defaults, toronto] do
+            [group] = Enum.filter(groups, &(city in &1.search_terms))
+            assert group.search_member_ids[city] == [canonical, saved]
+            assert Zonex.search_target(group, city) == Zonex.get_canonical!(canonical, instant)
+          end
+
+          groups = Zonex.list_groups(instant, preferred: [saved])
+          [group] = Enum.filter(groups, &(city in &1.search_terms))
+          assert group.search_member_ids[city] == [saved, canonical]
+          assert {:ok, Zonex.search_target(group, city)} == Zonex.get(saved, instant)
+        end
+      end
+    end
+
+    test "shared terms remain ambiguous even when different cities use the same clock" do
+      groups = Zonex.list_groups(~U[2027-07-01 12:00:00Z], preferred: ["America/Tijuana"])
+
+      for term <- ["PT", "PDT", "Chuuk Time"] do
+        [group] = Enum.filter(groups, &(term in &1.search_terms))
+        assert length(group.search_member_ids[term]) > 1
+        assert Zonex.search_target(group, term) == nil
+      end
+
+      [group] = Enum.filter(groups, &("Chuuk" in &1.search_terms))
+      assert Zonex.search_target(group, "Chuuk").name == "Pacific/Chuuk"
+      assert Zonex.search_target(group, "Yap").name == "Pacific/Yap"
+      assert Zonex.search_target(group, "unknown") == nil
+    end
+
     test "search terms identify selectable members, including shared names and aliases" do
       for instant <- [~U[2027-01-01 12:00:00Z], ~U[2027-07-01 12:00:00Z]] do
         groups = Zonex.list_groups(instant)
@@ -351,6 +395,7 @@ defmodule ZonexTest do
           assert group.search_member_ids[label] == [id]
           assert {:ok, place} = Zonex.get(id, instant)
           assert place in group.members
+          assert Zonex.search_target(group, label) == place
           assert place.generic_long_name == label
         end
 

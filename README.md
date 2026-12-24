@@ -91,16 +91,20 @@ PST and PDT year-round, while `abbreviation` shows the requested instant's
 season. PST also matches Manila. IANA paths are excluded so a search for
 “Pacific” won't match every `Pacific/` location.
 
-Use `search_member_ids` with the exact matched term to show the contributing
-locations instead of the group default. Shared terms keep every ID in member
-order. For example, Brunei shares a group with Kuching:
+After matching a term, pass the original string from `search_terms` to
+`Zonex.search_target/2`. It returns the matching member even when the city
+has multiple equivalent IDs. For example, with Toronto saved above:
 
 ```elixir
-group = Enum.find(groups, &("Brunei" in &1.search_terms))
-ids = group.search_member_ids["Brunei"]
-for member <- group.members, member.name in ids, do: {member.generic_long_name, member.name}
-#=> [{"Brunei Time", "Asia/Brunei"}]
+member = Zonex.search_target(eastern, "Indianapolis") || eastern.representative
+member.name # "America/Indiana/Indianapolis"
 ```
+
+Pass the saved ID in `:preferred` when building the groups. If it is
+`America/Indianapolis`, the same search keeps that alias. For shared terms
+like PT or PDT, `search_target/2` returns `nil` so you can keep the group
+representative. Unknown terms also return `nil`, so apply this fallback only
+after matching. `group.search_member_ids[term]` still lists every contributor.
 
 If you only need the representatives, `Zonex.list_representative/2` returns
 the same rows in the same order without building the other members' labels.
