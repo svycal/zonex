@@ -86,8 +86,21 @@ Time and leaves Singapore selectable. Save `representative.name` as
 `Asia/Kuala_Lumpur`. Its `canonical_name` remains `Asia/Singapore`.
 
 Match and rank `search_terms` in your application. They include localized
-cities, names and current abbreviations from all members. IANA paths are
-excluded so a search for “Pacific” won't match every `Pacific/` location.
+cities, names and abbreviations from all members. Los Angeles matches PT,
+PST and PDT year-round, while `abbreviation` shows the requested instant's
+season. PST also matches Manila. IANA paths are excluded so a search for
+“Pacific” won't match every `Pacific/` location.
+
+Use `search_member_ids` with the exact matched term to show the contributing
+locations instead of the group default. Shared terms keep every ID in member
+order. For example, Brunei shares a group with Kuching:
+
+```elixir
+group = Enum.find(groups, &("Brunei" in &1.search_terms))
+ids = group.search_member_ids["Brunei"]
+for member <- group.members, member.name in ids, do: {member.generic_long_name, member.name}
+#=> [{"Brunei Time", "Asia/Brunei"}]
+```
 
 If you only need the representatives, `Zonex.list_representative/2` returns
 the same rows in the same order without building the other members' labels.

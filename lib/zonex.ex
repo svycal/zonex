@@ -9,6 +9,7 @@ defmodule Zonex do
   alias Zonex.Localization
   alias Zonex.Period
   alias Zonex.Representatives
+  alias Zonex.Search
   alias Zonex.Zone
   alias Zonex.MetaZones
   alias Zonex.MetaZones.MetaZone
@@ -75,7 +76,8 @@ defmodule Zonex do
   @type group :: %{
           representative: Zone.t(),
           members: [Zone.t(), ...],
-          search_terms: [String.t()]
+          search_terms: [String.t()],
+          search_member_ids: %{String.t() => [Calendar.time_zone(), ...]}
         }
 
   @doc """
@@ -86,15 +88,20 @@ defmodule Zonex do
   canonical clock. Each member retains its own `name` and labels
   as in `get/3`. Pass a saved ID first in `:preferred` to display it in place.
 
-  `:search_terms` contains distinct localized cities, display names and current
-  abbreviations across members, without IANA paths. Callers handle matching
-  and ranking.
+  `:search_terms` contains distinct localized cities, names and abbreviations,
+  including both seasons for seasonal clocks in the instant's UTC year.
+  `:search_member_ids` maps each exact term to the contributing members' `name`
+  values in member order. Use those IDs to select from `:members`. Callers
+  handle matching and ranking. IANA paths are not search terms.
   """
   @spec list_groups(DateTime.t(), Keyword.t()) :: [group()]
   def list_groups(%DateTime{} = instant, opts \\ []) do
+    {seconds, _} = DateTime.to_gregorian_seconds(instant)
+    year = DateTime.from_gregorian_seconds(seconds).year
+
     map_groups(instant, opts, fn candidates, build ->
       members = Enum.map(candidates, build)
-      %{representative: hd(members), members: members, search_terms: search_terms(members)}
+      Search.group(members, year, opts[:locale])
     end)
   end
 
@@ -322,22 +329,6 @@ defmodule Zonex do
     end
 
     Enum.map(groups, &render.(&1, build))
-  end
-
-  defp search_terms(members) do
-    members
-    |> Enum.flat_map(fn zone ->
-      # A regional override can supersede the metazone's seasonal abbreviation.
-      short =
-        case zone.meta_zone do
-          %{long: %{current: name}, short: %{current: abbr}} when name == zone.long_name -> abbr
-          _ -> nil
-        end
-
-      [zone.exemplar_city, zone.generic_long_name, zone.long_name, zone.abbreviation, short]
-    end)
-    |> Enum.reject(&(is_nil(&1) or String.contains?(&1, "/")))
-    |> Enum.uniq()
   end
 
   defp apply_display_names(zone, datetime, %{language: language} = locale) do

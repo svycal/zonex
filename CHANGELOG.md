@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Zonex.list_groups/2` includes both seasons' names and abbreviations in
+  search terms for seasonal clocks. `search_member_ids` maps each term to
+  all contributing member IDs so a search can select a specific location.
 - Group Yellowknife with Inuvik, Kuala Lumpur with Kuching and Majuro with
   Kwajalein when their clocks agree. Searching or preferring these aliases
   now targets the regional choice without hiding Alberta, Singapore or the

@@ -262,6 +262,8 @@ defmodule ZonexTest do
           assert local in group.members
           assert Enum.filter(groups, &(local.exemplar_city in &1.search_terms)) == [group]
           assert local.generic_long_name in group.search_terms
+          assert id in group.search_member_ids[local.exemplar_city]
+          assert id in group.search_member_ids[local.generic_long_name]
 
           assert clock_schedule(place.canonical_name, first, last) ==
                    clock_schedule(group.representative.name, first, last)
@@ -280,6 +282,83 @@ defmodule ZonexTest do
       assert Enum.any?(groups, &(&1.representative.name == "America/Los_Angeles"))
     end
 
+    test "seasonal searches preserve ambiguous matches and the displayed season" do
+      for {instant, pacific, eastern} <- [
+            {~U[2027-01-01 12:00:00Z], "PST", "EST"},
+            {~U[2027-07-01 12:00:00Z], "PDT", "EDT"}
+          ] do
+        groups = Zonex.list_groups(instant)
+        by_id = Map.new(groups, &{&1.representative.name, &1})
+        west = by_id["America/Los_Angeles"]
+        east = by_id["America/New_York"]
+        assert west.representative.abbreviation == pacific
+        assert east.representative.abbreviation == eastern
+
+        for term <- [
+              "PT",
+              "PST",
+              "PDT",
+              "Pacific Time",
+              "Pacific Standard Time",
+              "Pacific Daylight Time"
+            ] do
+          assert "America/Los_Angeles" in west.search_member_ids[term]
+        end
+
+        for term <- [
+              "ET",
+              "EST",
+              "EDT",
+              "Eastern Time",
+              "Eastern Standard Time",
+              "Eastern Daylight Time"
+            ] do
+          assert "America/New_York" in east.search_member_ids[term]
+          assert "America/Detroit" in east.search_member_ids[term]
+        end
+
+        assert for(g <- groups, "PST" in g.search_terms, do: g.representative.name) ==
+                 ~w(America/Los_Angeles Asia/Manila)
+
+        assert for(
+                 g <- groups,
+                 Enum.any?(g.search_terms, &String.contains?(&1, "Pacific")),
+                 do: g.representative.name
+               ) ==
+                 ~w(America/Los_Angeles America/Mazatlan America/Vancouver)
+
+        for term <- ~w(PT PST PDT), do: refute(term in by_id["America/Vancouver"].search_terms)
+        refute "EDT" in by_id["America/Panama"].search_terms
+        refute "Eastern Daylight Time" in by_id["America/Panama"].search_terms
+        refute "Philippine Summer Time" in by_id["Asia/Manila"].search_terms
+        assert "AEST" in by_id["Australia/Sydney"].search_terms
+        assert "AEDT" in by_id["Australia/Sydney"].search_terms
+        refute "AEDT" in by_id["Australia/Brisbane"].search_terms
+      end
+    end
+
+    test "search terms identify selectable members, including shared names and aliases" do
+      for instant <- [~U[2027-01-01 12:00:00Z], ~U[2027-07-01 12:00:00Z]] do
+        groups = Zonex.list_groups(instant)
+
+        for {term, id, label} <- [
+              {"Brunei", "Asia/Brunei", "Brunei Time"},
+              {"Rainy River", "America/Rainy_River", "Central Time (Northwestern Ontario)"},
+              {"Cayman", "America/Cayman", "Cayman Islands Time"}
+            ] do
+          assert [group] = Enum.filter(groups, &(term in &1.search_terms))
+          assert group.search_member_ids[term] == [id]
+          assert group.search_member_ids[label] == [id]
+          assert {:ok, place} = Zonex.get(id, instant)
+          assert place in group.members
+          assert place.generic_long_name == label
+        end
+
+        malaysia = Enum.find(groups, &(&1.representative.name == "Asia/Kuching"))
+        assert malaysia.search_member_ids["Malaysia Time"] == ~w(Asia/Kuching Asia/Kuala_Lumpur)
+      end
+    end
+
     test "search terms use localized places and labels without indexing IANA paths" do
       groups = Zonex.list_groups(~U[2027-01-15 12:00:00Z], locale: :fr)
       terms = Map.new(groups, &{&1.representative.name, &1.search_terms})
@@ -289,10 +368,14 @@ defmodule ZonexTest do
       assert "Kuala Lumpur" in terms["Asia/Kuching"]
       refute "Kuala Lumpur" in terms["Asia/Singapore"]
       assert "HNPM" in terms["America/Miquelon"]
+      assert "HPM" in terms["America/Miquelon"]
+      assert "HEPM" in terms["America/Miquelon"]
+      assert "heure d’été de l’Est nord-américain" in terms["America/New_York"]
 
       for group <- groups do
         assert hd(group.members) == group.representative
         assert group.search_terms == Enum.uniq(group.search_terms)
+        assert Enum.sort(group.search_terms) == Enum.sort(Map.keys(group.search_member_ids))
         refute Enum.any?(group.search_terms, &String.contains?(&1, "/"))
       end
     end
