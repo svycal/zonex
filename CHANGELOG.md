@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
 
 - `Zonex.list_groups/2` includes both seasons' names and abbreviations in
   search terms for seasonal clocks. `search_member_ids` maps each term to
