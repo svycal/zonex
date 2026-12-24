@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
 - `Zonex.search_target/2` resolves exact cities such as Indianapolis,
   Louisville and Kyiv and regional names such as Pohnpei Time and Chuuk
